@@ -1,0 +1,680 @@
+@extends('layouts.structure')
+
+@section('title', 'Classic Roof Pvt Ltd')
+@section('content')
+    <title>Ready To Dispatch</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .section-title { background: #f8f9fa; padding: 8px; border-left: 5px solid #0d6efd; }
+        .coil-details { background: #e9ecef; padding: 10px; border-radius: 5px; }
+        .coil-details [class*="col-"] { padding: 0 4px; }
+        .process-section { border: 1px solid #dee2e6; padding: 10px; border-radius: 5px; margin-bottom: 15px; }
+        .transportation-details { border: 1px solid #dee2e6; padding: 10px; border-radius: 5px; background-color: #fff; }
+        .badge { padding: 5px 10px; border-radius: 5px; }
+        .bg-success { background-color: #28a745; color: white; }
+        .bg-info { background-color: #17a2b8; color: white; }
+        .error-message { color: red; font-size: 0.8em; display: none; }
+        .success-message { color: green; font-size: 0.8em; display: none; }
+        .form-control, .form-select { font-size: 0.81rem; padding: 4px 8px; height: auto; }
+        .form-label { font-size: 0.81rem; white-space: nowrap; margin-bottom: 2px; }
+        .dispatch-option { background-color: #f1f8ff; padding: 8px; border-radius: 5px; margin-top: 10px; display: inline-block; }
+        .declare-balance, .process-balance-options { display: flex; justify-content: center; gap: 10px; }
+        .declare-balance label, .process-balance-options label { font-size: 0.75rem; margin-bottom: 0; }
+        .scrap-message { margin-top: 10px; padding: 8px; background-color: #f8d7da; border: 1px solid #f5c6cb; border-radius: 5px; color: #721c24; font-size: 0.81rem; }
+        .dispatch-message { margin-top: 10px; padding: 8px; background-color: #d4edda; border: 1px solid #c3e6cb; border-radius: 5px; color: #155724; font-size: 0.81rem; }
+        .process-table { font-size: 0.81rem; width: 100%; table-layout: fixed; border-collapse: collapse; }
+        .process-table th { background-color: #f8f9fa; position: sticky; top: 0; z-index: 1; width: 30%; padding: 8px; border: 1px solid #dee2e6; vertical-align: middle; white-space: nowrap; text-align: left; }
+        .process-table td { padding: 8px; border: 1px solid #dee2e6; vertical-align: middle; white-space: nowrap; text-align: left; }
+        .table-responsive { max-width: 100%; overflow-x: auto; }
+        .process-section .process-table tbody { display: block; max-height: 220px; overflow-y: auto; }
+        .process-section .process-table thead, .process-section .process-table tbody { display: table; width: 100%; table-layout: fixed; }
+        #crsTable th:nth-child(1), #crsTable td:nth-child(1) { width: 30%; }
+        #crsTable th:nth-child(2), #crsTable td:nth-child(2) { width: 70%; }
+        #ctlTable th:nth-child(1), #ctlTable td:nth-child(1) { width: 30%; }
+        #ctlTable th:nth-child(2), #ctlTable td:nth-child(2) { width: 70%; }
+        .status-text { font-style: italic; }
+        .balance-weight { font-weight: bold; color: #0d6efd; }
+        .clickable-balance { color: #0d6efd; cursor: pointer; text-decoration: underline; }
+        .clickable-balance:hover { color: #0056b3; }
+        .process-balance-options { background-color: #f1f8ff; padding: 8px; border-radius: 5px; margin-top: 10px; }
+        .form-group.process-header { display: flex; align-items: center; margin-bottom: 10px; }
+        .form-group.process-header input[type="checkbox"] { margin-right: 10px; height: 20px; width: 20px; }
+        .process-selected { background-color: #e6f3ff; border-color: #0d6efd; }
+        .input-error { border-color: red; }
+        .button-group { display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; }
+        @media (max-width: 768px) {
+            .process-table th, .process-table td { font-size: 0.72rem; padding: 4px; }
+            .process-section .process-table tbody { max-height: 120px; }
+            .declare-balance, .process-balance-options { flex-direction: column; gap: 2px; }
+            .declare-balance label, .process-balance-options label { font-size: 0.7rem; }
+            .transportation-details { padding: 8px; }
+        }
+        @media print {
+            button, .btn, .btn-close { display: none !important; }
+            .modal, .modal-backdrop { display: none !important; }
+            input.form-control, select.form-select { border: none !important; background: transparent !important; padding: 0 !important; font-size: 0.81rem !important; line-height: normal !important; -webkit-appearance: none !important; -moz-appearance: none !important; appearance: none !important; }
+            .section-title, .coil-details, .process-section, .transportation-details { background: transparent !important; border: none !important; }
+            .process-table, .process-section .process-table tbody { max-height: none !important; overflow: visible !important; display: table !important; }
+            .scrap-message { background: #f8d7da !important; }
+            .dispatch-message { background: #d4edda !important; }
+            .process-balance-options { display: block !important; }
+            .process-balance-options input:checked + label { font-weight: bold; }
+            .process-selected { background: transparent !important; border: 1px solid #000 !important; }
+        }
+    </style>
+
+    <div class="container py-4 mt-3 mb-4">
+        <h2 class="text-center mb-3">Ready To Dispatch</h2>
+
+        @if (session('error'))
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                {{ session('error') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
+        @if (session('success'))
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                {{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('dispatch.store', $plan->id) }}" novalidate id="dispatchForm">
+            @csrf
+            <div class="row mb-3 coil-details">
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="client_id" class="form-label">Client Name</label>
+                        <input type="text" class="form-control" id="client_id" value="{{ $plan->client->client_name ?? 'N/A' }}" readonly>
+                        <input type="hidden" name="plan_id" value="{{ $plan->id }}">
+                        <input type="hidden" name="crr_no" value="{{ $plan->coil->crr_no ?? 'N/A' }}">
+                        <div id="clientNameError" class="error-message">Please select a client</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="crr_no" class="form-label">CRR No.</label>
+                        <input type="text" class="form-control" id="crr_no" value="{{ $plan->coil->crr_no ?? 'N/A' }}" readonly>
+                        <div id="crrNoError" class="error-message">Please select a CRR No.</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="grade_id" class="form-label">Grade</label>
+                        <input type="text" class="form-control" id="grade_id" value="{{ $plan->grade->grade_name ?? 'N/A' }}" readonly>
+                        <div id="gradeError" class="error-message">Grade is required</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label for="width" class="form-label">Width (mm)</label>
+                        <input type="number" class="form-control" id="width" value="{{ $plan->coil->width ?? 0 }}" readonly>
+                        <div id="widthError" class="error-message">Width must be a positive number</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label for="thickness" class="form-label">Thickness (mm)</label>
+                        <input type="number" class="form-control" id="thickness" value="{{ $plan->coil->thickness ?? 0 }}" readonly>
+                        <div id="thicknessError" class="error-message">Thickness must be a positive number</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label for="density" class="form-label">Density</label>
+                        <input type="number" class="form-control" id="density" value="{{ $plan->coil->density ?? 0 }}" readonly>
+                        <input type="hidden" id="inward_id" name="inward_id" value="{{ $plan->inward_id ?? '' }}">
+                        <div id="densityError" class="error-message">Density must be a positive number</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label for="netWeight" class="form-label">Net Weight (TON)</label>
+                        <input type="number" class="form-control" id="netWeight" value="{{ number_format($plan->coil->net_weight ?? 0, 3) }}" readonly>
+                        <div id="netWeightError" class="error-message">Net Weight must be a positive number</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label for="coilBalanceWeight" class="form-label">Coil Bal. Weight (TON)</label>
+                        <input type="number" class="form-control balance-weight" id="coilBalanceWeight" value="{{ number_format($plan->coil->balance_coil ?? 0, 3) }}" disabled>
+                        <input type="hidden" id="coil_id" name="coil_id" value="{{ $plan->coil_id ?? '' }}">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="form-group">
+                    <strong>Status:</strong>
+                    <span class="badge bg-success">{{ $plan->status }}</span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="form-group">
+                    <strong>Coil Balance Weight:</strong> {{ number_format($plan->coil->balance_coil ?? 0, 3) }} TON
+                    <div class="dispatch-option">
+                        <div class="declare-balance">
+                            <label><input type="radio" name="coil_dispatch_option" value="dispatch" onchange="toggleCoilDispatch(this)"> Dispatch</label>
+                            <label><input type="radio" name="coil_dispatch_option" value="scrap" onchange="toggleCoilDispatch(this)"> Scrap</label>
+                            <label><input type="radio" name="coil_dispatch_option" value="keep_balance" onchange="toggleCoilDispatch(this)"> Keep Balance</label>
+                        </div>
+                    </div>
+                    <div id="coil_scrap_message" style="display:none;" class="scrap-message">
+                        Coil added to scrap
+                    </div>
+                    <div id="coil_dispatch_message" style="display:none;" class="dispatch-message">
+                        Coil added to dispatch
+                    </div>
+                    <div id="coilDispatchError" class="error-message">Please select a coil dispatch option</div>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-8">
+                    <div class="section-title">
+                        <h4>Process Details</h4>
+                    </div>
+                    @foreach ($plan->processes as $process)
+                        <div class="mb-3" id="process-{{ $process->process_id }}">
+                            <div class="process-section">
+                                <div class="form-group process-header">
+                                    <input type="checkbox" name="selected_processes[]" value="{{ $process->process_id }}" onchange="toggleProcessSelection(this, {{ $process->process_id }})">
+                                    <strong>Process {{ $process->process_id }} ({{ strtoupper($process->process_type) }})</strong>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-hover process-table" id="{{ $process->process_type }}Table">
+                                        <tbody>
+                                            @if ($process->process_type === 'crs')
+                                                <tr>
+                                                    <th>Production Line</th>
+                                                    <td><span class="badge bg-info">{{ strtoupper($process->process_type) }}</span></td>
+                                                </tr>
+                                                @foreach ($process->crsCuts as $cut)
+                                                    <tr>
+                                                        <th>Cut Width (mm)</th>
+                                                        <td>{{ number_format($cut->cut_width ?? 0, 2) }}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>Quantity</th>
+                                                        <td>{{ $cut->quantity }}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>Prod. Weight (TON)</th>
+                                                        <td>
+                                                            @php
+                                                                $underProduction = \App\Models\UnderProductionCut::where('plan_id', $plan->id)
+                                                                    ->where('cut_id', $cut->crs_cut_id)
+                                                                    ->where('cut_type', 'crs')
+                                                                    ->first();
+                                                                $prodWeight = $underProduction ? $underProduction->prod_weight : 0;
+                                                            @endphp
+                                                            {{ number_format($prodWeight, 3) }}
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>Gross Weight (TON)</th>
+                                                        <td>{{ number_format($underProduction ? $underProduction->gross_weight : 0, 3) }}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>CRS Balance Weight</th>
+                                                        <td>
+                                                            @php
+                                                                $scrap = \App\Models\Scrap::where('process_id', $process->process_id)
+                                                                    ->where('process_type', 'crs')
+                                                                    ->where('cut_id', $cut->crs_cut_id)
+                                                                    ->first();
+                                                                $bal_wt = $scrap->scrap_weight ?? 0;
+                                                                $isScrap = $scrap !== null;
+                                                                $hasBalance = ($cut->crs_bal_weight ?? 0) > 0;
+                                                            @endphp
+                                                            <span class="{{ $hasBalance ? 'clickable-balance' : '' }}" data-process="{{ $process->process_id }}" data-cut-id="{{ $cut->crs_cut_id }}" data-process-type="crs" data-balance-weight="{{ $cut->crs_bal_weight ?? 0 }}">
+                                                                {{ number_format($cut->crs_bal_weight ?? $bal_wt, 3) }} TON
+                                                            </span>
+                                                            (<span class="status-text" id="crs-balance-status-{{ $cut->crs_cut_id }}">
+                                                                {{ $isScrap ? 'Declared as Scrap' : 'Balance' }}
+                                                            </span>)
+                                                        </td>
+                                                    </tr>
+                                                    @if ($hasBalance)
+                                                        <tr>
+                                                            <td colspan="2">
+                                                                <div class="process-balance-options" id="process-balance-options-{{ $process->process_id }}-{{ $cut->crs_cut_id }}" style="display: none;">
+                                                                    <label><input type="radio" name="process_balance_options[{{ $process->process_id }}][{{ $cut->crs_cut_id }}]" value="dispatch" onchange="toggleProcessBalance(this, {{ $process->process_id }}, 'crs', {{ $cut->crs_cut_id }})"> Dispatch Balance</label>
+                                                                    <label><input type="radio" name="process_balance_options[{{ $process->process_id }}][{{ $cut->crs_cut_id }}]" value="scrap" onchange="toggleProcessBalance(this, {{ $process->process_id }}, 'crs', {{ $cut->crs_cut_id }})"> Scrap Balance</label>
+                                                                    <label><input type="radio" name="process_balance_options[{{ $process->process_id }}][{{ $cut->crs_cut_id }}]" value="keep_balance" onchange="toggleProcessBalance(this, {{ $process->process_id }}, 'crs', {{ $cut->crs_cut_id }})"> Keep Balance</label>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    @endif
+                                                @endforeach
+                                            @elseif ($process->process_type === 'ctl')
+                                                <tr>
+                                                    <th>Production Line</th>
+                                                    <td><span class="badge bg-info">{{ strtoupper($process->process_type) }}</span></td>
+                                                </tr>
+                                                @foreach ($process->ctlCuts as $cut)
+                                                    <tr>
+                                                        <th>Width (mm)</th>
+                                                        <td>{{ number_format($cut->cut_width ?? 0, 2) }}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>Length (mm)</th>
+                                                        <td>{{ number_format($cut->cut_length ?? 0, 2) }}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>Quantity</th>
+                                                        <td>
+                                                            @php
+                                                                $underProduction = \App\Models\UnderProductionCut::where('plan_id', $plan->id)
+                                                                    ->where('cut_id', $cut->ctl_cut_id)
+                                                                    ->where('cut_type', 'ctl')
+                                                                    ->first();
+                                                                $ctlProdQty = $underProduction ? $underProduction->prod_qty : 0;
+                                                            @endphp
+                                                            {{ $ctlProdQty }}
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>Production Weight</th>
+                                                        <td>
+                                                            @php
+                                                                $prodWeight = $underProduction ? $underProduction->prod_weight : 0;
+                                                            @endphp
+                                                            {{ number_format($prodWeight, 3) }} TON
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>No. of Packets</th>
+                                                        <td>
+                                                            @php
+                                                                $packets = $underProduction ? $underProduction->packets : 0;
+                                                            @endphp
+                                                            {{ $packets }}
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th>CTL Balance Weight</th>
+                                                        <td>
+                                                            @php
+                                                                $scrap = \App\Models\Scrap::where('plan_id', $plan->id)
+                                                                    ->where('process_id', $process->process_id)
+                                                                    ->where('process_type', 'ctl')
+                                                                    ->where('cut_id', $cut->ctl_cut_id)
+                                                                    ->first();
+                                                                $balanceWeight = $scrap->scrap_weight ?? 0;
+                                                                $isScrap = $scrap !== null;
+                                                                $hasBalance = ($cut->ctl_bal_weight ?? 0) > 0;
+                                                            @endphp
+                                                            <span class="{{ $hasBalance ? 'clickable-balance' : '' }}" data-process="{{ $process->process_id }}" data-cut-id="{{ $cut->ctl_cut_id }}" data-process-type="ctl" data-balance-weight="{{ $cut->ctl_bal_weight ?? 0 }}">
+                                                                {{ number_format($cut->ctl_bal_weight ?? $balanceWeight, 3) }} TON
+                                                            </span>
+                                                            (<span class="status-text" id="ctl-balance-status-{{ $cut->ctl_cut_id }}">
+                                                                {{ $isScrap ? 'Declared as Scrap' : 'Balance' }}
+                                                            </span>)
+                                                        </td>
+                                                    </tr>
+                                                    @if ($hasBalance)
+                                                        <tr>
+                                                            <td colspan="2">
+                                                                <div class="process-balance-options" id="process-balance-options-{{ $process->process_id }}-{{ $cut->ctl_cut_id }}" style="display: none;">
+                                                                    <label><input type="radio" name="process_balance_options[{{ $process->process_id }}][{{ $cut->ctl_cut_id }}]" value="dispatch" onchange="toggleProcessBalance(this, {{ $process->process_id }}, 'ctl', {{ $cut->ctl_cut_id }})"> Dispatch Balance</label>
+                                                                    <label><input type="radio" name="process_balance_options[{{ $process->process_id }}][{{ $cut->ctl_cut_id }}]" value="scrap" onchange="toggleProcessBalance(this, {{ $process->process_id }}, 'ctl', {{ $cut->ctl_cut_id }})"> Scrap Balance</label>
+                                                                    <label><input type="radio" name="process_balance_options[{{ $process->process_id }}][{{ $cut->ctl_cut_id }}]" value="keep_balance" onchange="toggleProcessBalance(this, {{ $process->process_id }}, 'ctl', {{ $cut->ctl_cut_id }})"> Keep Balance</label>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    @endif
+                                                @endforeach
+                                            @endif
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div id="processError-{{ $process->process_id }}" class="error-message">Please select a balance option for all cuts with non-zero balance weight in Process {{ $process->process_id }}</div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="col-md-4">
+                    <div class="section-title">
+                        <h4>Transportation Details</h4>
+                    </div>
+                    <div class="transportation-details">
+                        <div class="mb-3">
+                            <label for="vehicleDetails" class="form-label">Vehicle Details</label>
+                            <input type="text" class="form-control @error('vehicle_details') is-invalid @enderror" id="vehicleDetails" name="vehicle_no" placeholder="e.g., Vehicle Number, Type" maxlength="255" required>
+                            <div id="vehicleDetailsError" class="error-message">Vehicle details are required and cannot be empty</div>
+                            @error('vehicle_details')
+                                <div class="error-message">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="mb-3">
+                            <label for="driverName" class="form-label">Driver Name</label>
+                            <input type="text" class="form-control @error('driver_name') is-invalid @enderror" id="driverName" name="driver_name" placeholder="Enter Driver Name" maxlength="255" required>
+                            <div id="driverNameError" class="error-message">Driver name is required and cannot be empty</div>
+                            @error('driver_name')
+                                <div class="error-message">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="mb-3">
+                            <label for="driverMobile" class="form-label">Driver Mobile</label>
+                            <input type="text" class="form-control @error('driver_mobile') is-invalid @enderror" id="driverMobile" name="driver_mobile" placeholder="Enter Driver Mobile" maxlength="255" required>
+                            <div id="driverMobileError" class="error-message">Driver mobile is required and cannot be empty</div>
+                            @error('driver_mobile')
+                                <div class="error-message">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="mb-3">
+                            <label for="transportDate" class="form-label">Transport Date</label>
+                            <input type="date" class="form-control @error('transport_date') is-invalid @enderror" id="transportDate" name="transport_date" required>
+                            <div id="transportDateError" class="error-message">Transport date is required</div>
+                            @error('transport_date')
+                                <div class="error-message">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="mb-3">
+                            <label for="destination" class="form-label">Destination</label>
+                            <input type="text" class="form-control @error('destination') is-invalid @enderror" id="destination" name="destination" placeholder="Enter Destination" maxlength="255" required>
+                            <div id="destinationError" class="error-message">Destination is required and cannot be empty</div>
+                            @error('destination')
+                                <div class="error-message">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="mb-3">
+                            <label for="location" class="form-label">Location</label>
+                            <input type="text" class="form-control @error('location') is-invalid @enderror" id="location" name="location" placeholder="Enter Location" maxlength="255">
+                            <div id="locationError" class="error-message">Location must be valid</div>
+                            @error('location')
+                                <div class="error-message">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="mb-3">
+                            <label for="remark" class="form-label">Remark</label>
+                            <textarea class="form-control @error('remark') is-invalid @enderror" id="remark" name="remark" placeholder="Enter Remark" maxlength="1000"></textarea>
+                            <div id="remarkError" class="error-message">Remark must be valid</div>
+                            @error('remark')
+                                <div class="error-message">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <input type="hidden" class="form-control" name="total_prod_wt" value="{{ number_format($totalProdWeight, 3) }}" id="total_prod_wt">
+            </div>
+            <div class="mt-3">
+                <input type="hidden" class="form-control" name="rem_coil_wt" value="{{ number_format($plan->coil->balance_coil ?? 0, 3) }}" id="rem_coil_wt">
+            </div>
+            <div class="button-group">
+                <button type="button" class="btn btn-secondary" onclick="window.history.back()">Back</button>
+                <button type="submit" class="btn btn-primary" id="submitDispatchBtn">Submit</button>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            // Toggle balance options on clickable balance click
+            $('.clickable-balance').click(function() {
+                const processId = $(this).data('process');
+                const cutId = $(this).data('cut-id');
+                const processType = $(this).data('process-type');
+                const balanceWeight = parseFloat($(this).data('balance-weight'));
+                const optionsDiv = $(`#process-balance-options-${processId}-${cutId}`);
+                console.log(`Clicked balance for process ${processId}, cut ${cutId}, type ${processType}, balance ${balanceWeight}`);
+                if (balanceWeight > 0) {
+                    optionsDiv.toggle();
+                }
+            });
+
+            // CSRF setup
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                }
+            });
+
+            // Form submission
+            $('#dispatchForm').submit(function(e) {
+                e.preventDefault();
+                let valid = true;
+
+                // Collect form data
+                const totalProdWt = $('#total_prod_wt');
+                const remCoilWt = $('#rem_coil_wt');
+                const coilDispatchOption = $('input[name="coil_dispatch_option"]:checked').val();
+                const planId = $('input[name="plan_id"]').val();
+                const selectedProcesses = $('input[name="selected_processes[]"]:checked').map(function() {
+                    return $(this).val();
+                }).get();
+                const coilId = $('#coil_id').val();
+                const inwardId = $('#inward_id').val();
+                const crrNo = $('input[name="crr_no"]').val();
+                const vehicleDetails = $('#vehicleDetails').val().trim();
+                const driverName = $('#driverName').val().trim();
+                const driverMobile = $('#driverMobile').val().trim();
+                const transportDate = $('#transportDate').val();
+                const destination = $('#destination').val().trim();
+                const location = $('#location').val().trim();
+                const remark = $('#remark').val().trim();
+                const processBalanceOptions = {};
+
+                // Reset error messages
+                $('.error-message').hide();
+
+                // Validate plan_id
+                if (!planId) {
+                    valid = false;
+                    $('input[name="plan_id"]').after('<div class="error-message">Plan ID is required.</div>').show();
+                }
+
+                // Validate coil dispatch option
+                if (!coilDispatchOption) {
+                    valid = false;
+                    $('#coilDispatchError').show();
+                }
+
+                // Validate total production weight
+                if (!totalProdWt.val() || isNaN(totalProdWt.val()) || parseFloat(totalProdWt.val()) < 0) {
+                    valid = false;
+                    totalProdWt.addClass('input-error');
+                    totalProdWt.after('<div class="error-message">Total production weight must be a non-negative number.</div>').show();
+                } else {
+                    totalProdWt.removeClass('input-error');
+                }
+
+                // Validate remaining coil weight
+                if (!remCoilWt.val() || isNaN(remCoilWt.val()) || parseFloat(remCoilWt.val()) < 0) {
+                    valid = false;
+                    remCoilWt.addClass('input-error');
+                    remCoilWt.after('<div class="error-message">Remaining coil weight must be a non-negative number.</div>').show();
+                } else {
+                    remCoilWt.removeClass('input-error');
+                }
+
+                // Validate IDs and CRR No
+                if (!coilId) {
+                    valid = false;
+                    $('#coil_id').after('<div class="error-message">Coil ID is required.</div>').show();
+                }
+                if (!inwardId) {
+                    valid = false;
+                    $('#inward_id').after('<div class="error-message">Inward ID is required.</div>').show();
+                }
+                if (!crrNo || crrNo === 'N/A') {
+                    valid = false;
+                    $('#crrNoError').show();
+                }
+
+                // Validate transportation fields
+                if (!vehicleDetails) {
+                    valid = false;
+                    $('#vehicleDetails').addClass('input-error');
+                    $('#vehicleDetailsError').show();
+                } else {
+                    $('#vehicleDetails').removeClass('input-error');
+                }
+                if (!driverName) {
+                    valid = false;
+                    $('#driverName').addClass('input-error');
+                    $('#driverNameError').show();
+                } else {
+                    $('#driverName').removeClass('input-error');
+                }
+                if (!driverMobile) {
+                    valid = false;
+                    $('#driverMobile').addClass('input-error');
+                    $('#driverMobileError').show();
+                } else {
+                    $('#driverMobile').removeClass('input-error');
+                }
+                if (!transportDate) {
+                    valid = false;
+                    $('#transportDate').addClass('input-error');
+                    $('#transportDateError').show();
+                } else {
+                    $('#transportDate').removeClass('input-error');
+                }
+                if (!destination) {
+                    valid = false;
+                    $('#destination').addClass('input-error');
+                    $('#destinationError').show();
+                } else {
+                    $('#destination').removeClass('input-error');
+                }
+
+                // Validate balance options for cuts with non-zero balance weight in selected processes
+                selectedProcesses.forEach(processId => {
+                    const balanceSpans = $(`#process-${processId} .clickable-balance`);
+                    balanceSpans.each(function() {
+                        const cutId = $(this).data('cut-id');
+                        const balanceWeight = parseFloat($(this).data('balance-weight'));
+                        if (balanceWeight > 0) {
+                            const option = $(`input[name="process_balance_options[${processId}][${cutId}]"]:checked`).val();
+                            if (!option) {
+                                valid = false;
+                                $(`#processError-${processId}`).show();
+                            } else {
+                                processBalanceOptions[cutId] = option;
+                            }
+                        } else {
+                            processBalanceOptions[cutId] = 'dispatch';
+                        }
+                    });
+                });
+
+                if (!valid) {
+                    alert('Please fill in all required fields and select balance options for all cuts with non-zero balance weight.');
+                    return;
+                }
+
+                // Confirm if no processes selected and coil is kept in balance
+                if (selectedProcesses.length === 0 && coilDispatchOption === 'keep_balance') {
+                    if (!confirm('The coil is kept in balance for further planning. No processes selected. Proceed?')) {
+                        return;
+                    }
+                }
+
+                // Prepare form data
+                const formData = {
+                    plan_id: planId,
+                    coil_id: coilId,
+                    crr_no: crrNo,
+                    inward_id: inwardId,
+                    total_prod_wt: totalProdWt.val(),
+                    rem_coil_wt: remCoilWt.val(),
+                    coil_dispatch_option: coilDispatchOption,
+                    selected_processes: selectedProcesses,
+                    process_balance_options: processBalanceOptions,
+                    vehicle_no: vehicleDetails,
+                    driver_name: driverName,
+                    driver_mobile: driverMobile,
+                    transport_date: transportDate,
+                    destination: destination,
+                    location: location,
+                    remark: remark
+                };
+
+                console.log('Submitting form data:', formData);
+
+                // AJAX submission
+                $.ajax({
+                    url: '{{ route('dispatch.store', $plan->id) }}',
+                    type: 'POST',
+                    data: formData,
+                    success: function(response) {
+                        console.log('AJAX success:', response);
+                        if (response.success) {
+                            alert(response.message || 'Dispatch processed successfully.');
+                            window.location.href = response.redirect || '{{ route('dispatches.index') }}';
+                        } else {
+                            alert(response.message || 'Failed to process dispatch.');
+                        }
+                    },
+                    error: function(xhr) {
+                        console.error('AJAX error:', xhr.responseJSON);
+                        const errorMsg = xhr.responseJSON?.message || 'An error occurred while processing dispatch.';
+                        alert(errorMsg);
+                    }
+                });
+            });
+        });
+
+        // Toggle coil dispatch messages
+        function toggleCoilDispatch(radio) {
+            const coilScrapMessage = $('#coil_scrap_message');
+            const coilDispatchMessage = $('#coil_dispatch_message');
+            coilScrapMessage.hide();
+            coilDispatchMessage.hide();
+            console.log(`Toggling coil dispatch option: ${radio.value}`);
+            if (radio.value === 'dispatch') {
+                coilDispatchMessage.show();
+            } else if (radio.value === 'scrap') {
+                coilScrapMessage.show();
+            }
+        }
+
+        // Toggle process selection visual
+        function toggleProcessSelection(checkbox, processId) {
+            const processSection = $(`#process-${processId} .process-section`);
+            const balanceSpans = $(`#process-${processId} .clickable-balance`);
+            if (checkbox.checked) {
+                processSection.addClass('process-selected');
+                balanceSpans.each(function() {
+                    const balanceWeight = parseFloat($(this).data('balance-weight'));
+                    const cutId = $(this).data('cut-id');
+                    if (balanceWeight > 0) {
+                        $(`#process-balance-options-${processId}-${cutId}`).show();
+                    }
+                });
+            } else {
+                processSection.removeClass('process-selected');
+                balanceSpans.each(function() {
+                    const cutId = $(this).data('cut-id');
+                    $(`#process-balance-options-${processId}-${cutId}`).hide();
+                    $(`input[name="process_balance_options[${processId}][${cutId}]"]`).prop('checked', false);
+                    $(`#${$(this).data('process-type')}-balance-status-${cutId}`).text('Balance');
+                });
+            }
+        }
+
+        // Toggle process balance status
+        function toggleProcessBalance(radio, processId, processType, cutId) {
+            const statusElement = $(`#${processType}-balance-status-${cutId}`);
+            const selectedValue = radio.value;
+            console.log(`Toggling balance for process ${processId} (${processType}), cut ${cutId}, value: ${selectedValue}`);
+            if (selectedValue === 'dispatch') {
+                statusElement.text('Balance Declared as Dispatch');
+            } else if (selectedValue === 'scrap') {
+                statusElement.text('Balance Declared as Scrap');
+            } else {
+                statusElement.text('Balance Kept');
+            }
+            $(`#process-balance-options-${processId}-${cutId}`).hide();
+        }
+    </script>
+@endsection
