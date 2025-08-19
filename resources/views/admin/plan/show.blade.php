@@ -4151,11 +4151,165 @@
                         // Additional console log after input change
                         console.log(
                             `[${processType.toUpperCase()}] Input Changed - Row ${rowIndex + 1} (Process ID: ${processId}):`
-                            );
+                        );
                         console.log(`  New Quantity Entered: ${parseFloat($input.val()) || 0}`);
                         console.log(
                             `  Timestamp: ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })}`);
                     });
+            });
+        </script>
+
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                // Create single tooltip element
+                const tooltip = document.createElement('div');
+                tooltip.className = 'tooltip-box';
+                document.body.appendChild(tooltip);
+
+                // Validate single quantity input
+                function validateQty(input, event) {
+                    const $input = $(input);
+                    const processType = $input.attr('name').includes('crs') ? 'crs' : 'ctl';
+                    const pIndex = $input.closest('.process-section').attr('id').split('-')[2];
+                    const rowIndex = $input.closest('tr').index();
+                    const qty = parseFloat($input.val()) || 0;
+                    const savedQty = parseFloat(localStorage.getItem(`saved_qty_${pIndex}_${rowIndex}`)) || 0;
+                    const isPlanSaved = localStorage.getItem(`plan_saved_${pIndex}_${rowIndex}`) === 'true';
+                    const $errorDiv = $(`#${processType}-error-${pIndex}-${rowIndex}`);
+                    const errorMsg =
+                        `Cannot set qty below saved (${savedQty}) for ${processType.toUpperCase()} (P${pIndex}, R${rowIndex + 1})`;
+
+                    // Immediate validation
+                    if (isPlanSaved && qty < savedQty) {
+                        $input.val(savedQty); // Revert to saved quantity
+                        $input.addClass('is-invalid');
+                        $input.attr('data-tooltip', errorMsg);
+                        $errorDiv.text(errorMsg).show();
+                        tooltip.innerHTML = errorMsg;
+                        tooltip.style.display = 'block';
+                        tooltip.style.left = (event.pageX + 10) + 'px';
+                        tooltip.style.top = (event.pageY + 10) + 'px';
+                        console.error(errorMsg); // Log error to console
+                        return false;
+                    } else {
+                        $input.removeClass('is-invalid');
+                        $input.removeAttr('data-tooltip');
+                        $errorDiv.hide();
+                        tooltip.style.display = 'none';
+                        return true;
+                    }
+                }
+
+                // Validate all quantities
+                function validateAllQuantities() {
+                    let isValid = true;
+                    let errors = [];
+
+                    $('input[name="crs_prod_qty[]"], input[name="ctl_prod_qty[]"]').filter(':not([type="hidden"])')
+                        .each(function() {
+                            const $input = $(this);
+                            const processType = $input.attr('name').includes('crs') ? 'crs' : 'ctl';
+                            const pIndex = $input.closest('.process-section').attr('id').split('-')[2];
+                            const rowIndex = $input.closest('tr').index();
+                            const qty = parseFloat($input.val()) || 0;
+                            const savedQty = parseFloat(localStorage.getItem(`saved_qty_${pIndex}_${rowIndex}`)) ||
+                                0;
+                            const isPlanSaved = localStorage.getItem(`plan_saved_${pIndex}_${rowIndex}`) === 'true';
+                            const $errorDiv = $(`#${processType}-error-${pIndex}-${rowIndex}`);
+                            const errorMsg =
+                                `Cannot set qty below saved (${savedQty}) for ${processType.toUpperCase()} (P${pIndex}, R${rowIndex + 1})`;
+
+                            if (isPlanSaved && qty < savedQty) {
+                                isValid = false;
+                                errors.push(errorMsg);
+                                $input.val(savedQty);
+                                $input.addClass('is-invalid');
+                                $errorDiv.text(errorMsg).show();
+                            } else {
+                                $input.removeClass('is-invalid');
+                                $errorDiv.hide();
+                            }
+                        });
+
+                    return {
+                        isValid,
+                        errors
+                    };
+                }
+
+                // Real-time validation on input
+                $('#productionForm').on('input', 'input[name="crs_prod_qty[]"], input[name="ctl_prod_qty[]"]', function(
+                    e) {
+                    validateQty(this, e);
+                    // Trigger weight updates after validation
+                    const $row = $(this).closest('tr');
+                    const processType = $row.closest('.process-section').data('process-type');
+                    const processId = $row.closest('.process-section').data('process-id');
+                    const pIndex = $row.closest('.process-section').attr('id').split('-')[2];
+                    const rowIndex = $row.index();
+                    updateRowWeights($row, processType, pIndex, rowIndex, processId);
+                });
+
+                // Update tooltip position on mousemove
+                $('#productionForm').on('mousemove', 'input[name="crs_prod_qty[]"], input[name="ctl_prod_qty[]"]',
+                    function(e) {
+                        const msg = $(this).attr('data-tooltip');
+                        if (msg) {
+                            tooltip.innerHTML = msg;
+                            tooltip.style.display = 'block';
+                            tooltip.style.left = (e.pageX + 10) + 'px';
+                            tooltip.style.top = (e.pageY + 10) + 'px';
+                        }
+                    });
+
+                // Hide tooltip on mouseout
+                $('#productionForm').on('mouseout', 'input[name="crs_prod_qty[]"], input[name="ctl_prod_qty[]"]',
+                    function() {
+                        tooltip.style.display = 'none';
+                        // Only remove is-invalid if the quantity is valid
+                        const $input = $(this);
+                        const processType = $input.attr('name').includes('crs') ? 'crs' : 'ctl';
+                        const pIndex = $input.closest('.process-section').attr('id').split('-')[2];
+                        const rowIndex = $input.closest('tr').index();
+                        const qty = parseFloat($input.val()) || 0;
+                        const savedQty = parseFloat(localStorage.getItem(`saved_qty_${pIndex}_${rowIndex}`)) || 0;
+                        const isPlanSaved = localStorage.getItem(`plan_saved_${pIndex}_${rowIndex}`) === 'true';
+                        if (!isPlanSaved || qty >= savedQty) {
+                            $input.removeClass('is-invalid');
+                        }
+                    });
+
+                // Form submission validation
+                $('#productionForm').on('submit', function(e) {
+                    const {
+                        isValid,
+                        errors
+                    } = validateAllQuantities();
+                    if (!isValid) {
+                        e.preventDefault();
+                        alert('Please fix the following errors:\n' + errors.join('\n'));
+                        errors.forEach(error => console.error(error)); // Log errors to console
+                    }
+                });
+
+                // Completed button validation
+                $('.completed-button').on('click', function(e) {
+                    const {
+                        isValid,
+                        errors
+                    } = validateAllQuantities();
+                    if (!isValid) {
+                        e.preventDefault();
+                        alert('Please fix the following errors before marking as completed:\n' + errors.join(
+                            '\n'));
+                        errors.forEach(error => console.error(error)); // Log errors to console
+                        return false;
+                    }
+                    return confirm(
+                        'Please confirm all required client and coil details are filled before marking this plan as Completed. Proceed?'
+                        );
+                });
             });
         </script>
     </div>

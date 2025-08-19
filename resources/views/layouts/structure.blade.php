@@ -42,9 +42,94 @@
     <!-- In layouts/structure.blade.php -->
 
     <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
+
+    <style>
+        #loader {
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.9);
+            z-index: 9999;
+            display: flex;
+            /* visible by default */
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .loader-animation {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Ring Animation */
+        .ring {
+            width: 70px;
+            height: 70px;
+            border: 6px solid transparent;
+            border-top: 6px solid #3498db;
+            border-right: 6px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 15px rgba(52, 152, 219, 0.5);
+        }
+
+        /* Loading text */
+        .loader-animation span {
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+            font-weight: bold;
+            color: #3498db;
+            animation: pulse 1.5s ease-in-out infinite;
+            letter-spacing: 1px;
+        }
+
+        /* Spin Animation */
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Pulse Animation */
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* Fade Out Effect */
+        .fade-out {
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+    </style>
+
 </head>
 
 <body>
+
+    <!-- Global Loader -->
+    <div id="loader">
+        <div class="loader-animation">
+            <div class="ring"></div>
+            <span>Loading...</span>
+        </div>
+    </div>
+
+
+
     <!--wrapper-->
     <div class="wrapper">
         <!--start header wrapper-->
@@ -534,6 +619,21 @@
     <script src="{{ asset('assets/js/index3.js') }}"></script>
     <script src="{{ asset('assets/js/app.js') }}"></script>
     <script src="{{ asset('assets/js/scripts.js') }}"></script>
+
+
+    <script>
+        window.addEventListener("load", function() {
+            setTimeout(function() {
+                document.getElementById("loader").classList.add("fade-out");
+                setTimeout(() => {
+                    document.getElementById("loader").style.display = "none";
+                }, 500);
+            }, 500);
+        });
+    </script>
+
+
+
 
 
 </body>

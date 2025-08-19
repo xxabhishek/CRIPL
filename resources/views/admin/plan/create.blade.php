@@ -172,7 +172,7 @@
                 <div class="mb-3">
                     <label for="width" class="form-label">Width (mm)</label>
                     <input type="number" class="form-control" id="width" readonly>
-                     <input type="hidden" name="cut_id" id="cut_id" value="">
+                    <input type="hidden" name="cut_id" id="cut_id" value="">
                     <div id="widthError" class="error-message">Width must be a positive number</div>
                 </div>
             </div>
@@ -206,7 +206,7 @@
                         <h5 class="card-title">Current Balance</h5>
                         <p class="card-text">Balance Weight: <span class="balance-weight" id="currentBalance">0.000</span>
                             TON</p>
-                            
+
                     </div>
                 </div>
             </div>
@@ -383,6 +383,8 @@
             $(`#crsWidth-${processId}, #crsQuantity-${processId}`).val('');
         }
 
+        // from lilve
+
         function addCtlCut(processId) {
             console.log(`addCtlCut called for processId=${processId}`);
             const dependentIndex = $(`#ctlDependentCut-${processId}`).val();
@@ -391,12 +393,11 @@
             console.log(`Inputs: dependentIndex=${dependentIndex}, length=${length}, productionWeight=${productionWeight}`);
 
             // if (!dependentIndex || isNaN(length) || length <= 0 || isNaN(productionWeight) || productionWeight <= 0) {
-            if (dependentIndex === '' || isNaN(length) || length <= 0 || isNaN(productionWeight) || productionWeight <= 0)
-            {
+            if (dependentIndex === '' || isNaN(length) || length <= 0 || isNaN(productionWeight) || productionWeight <= 0) {
                 alert('Enter valid positive length and production weight');
                 console.warn(
                     `addCtlCut: Invalid inputs - dependentIndex=${dependentIndex}, length=${length}, productionWeight=${productionWeight}`
-                    );
+                );
                 return;
             }
             if (thickness <= 0 || density <= 0) {
@@ -441,7 +442,7 @@
             const pieceWeight_TON = pieceWeight_grams / 1_000_000; // don't format here
             console.log(
                 `addCtlCut: pieceVol=${pieceVol}, pieceWeight_grams=${pieceWeight_grams}, pieceWeight_TON=${pieceWeight_TON}`
-                );
+            );
             const quantity = Math.floor(productionWeight / pieceWeight_TON);
             const actualWeight = Number(formatWeight(quantity * pieceWeight_TON));
             console.log(`addCtlCut: quantity=${quantity}, actualWeight=${actualWeight}`);
@@ -474,7 +475,7 @@
                     actualWeight);
                 console.log(
                     `addCtlCut: dependentIndex=${dependentIndex}, crsProcessId=${crsProcessId}, cutIndex=${cutIndex}, crs_remainingWeight=${crsProcess.cuts[cutIndex].remainingWeight}`
-                    );
+                );
                 refreshCrsCutsTable(crsProcessId);
             } else {
                 totalUsedWeight = Number(formatWeight(totalUsedWeight + actualWeight));
@@ -488,6 +489,300 @@
             updateCtlDependentFields(processId);
             updateCtlPreview(processId);
         }
+
+
+        //proper weight is estimating
+        // function addCtlCut(processId) {
+        //     console.log(`Adding CTL cut for process ${processId}`);
+        //     const dependentIndex = $(`#ctlDependentCut-${processId}`).val();
+        //     const length = parseFloat($(`#ctlLength-${processId}`).val());
+        //     const productionWeight = parseFloat($(`#ctlProductionWeight-${processId}`).val());
+
+        //     console.log(`Inputs: dependentIndex=${dependentIndex}, length=${length}, productionWeight=${productionWeight}`);
+
+        //     // Validate inputs
+        //     if (!dependentIndex) {
+        //         alert('Please select a dependent CRS cut.');
+        //         console.warn(`addCtlCut: No dependentIndex selected`);
+        //         return;
+        //     }
+        //     if (isNaN(length) || length <= 0) {
+        //         alert('Please enter a valid length.');
+        //         console.warn(`addCtlCut: Invalid length=${length}`);
+        //         return;
+        //     }
+        //     if (isNaN(productionWeight) || productionWeight <= 0) {
+        //         alert('Please enter a valid production weight.');
+        //         console.warn(`addCtlCut: Invalid productionWeight=${productionWeight}`);
+        //         return;
+        //     }
+        //     if (thickness <= 0 || density <= 0) {
+        //         alert('Invalid coil details: Thickness or density is zero or negative.');
+        //         console.warn(`addCtlCut: Invalid coil details - thickness=${thickness}, density=${density}`);
+        //         return;
+        //     }
+
+        //     // Determine cut width and available weight
+        //     let cutWidth, availableWeight, availableQuantity;
+        //     if (dependentIndex === "-1") {
+        //         cutWidth = width;
+        //         const usedWeight = processes
+        //             .filter(p => p.type === 'ctl')
+        //             .flatMap(p => p.cuts)
+        //             .filter(cut => cut.dependentIndex === "-1")
+        //             .reduce((sum, cut) => sum + Number(cut.weight), 0);
+        //         availableWeight = Number(formatWeight(netWeight - usedWeight - totalScrap));
+        //     } else {
+        //         const [crsProcessId, cutIndex] = dependentIndex.split('-').map(Number);
+        //         const crsProcess = processes.find(p => p.id === crsProcessId);
+        //         if (!crsProcess || !crsProcess.cuts[cutIndex]) {
+        //             alert('Selected CRS cut is invalid.');
+        //             console.warn(`addCtlCut: Invalid CRS cut - crsProcessId=${crsProcessId}, cutIndex=${cutIndex}`);
+        //             return;
+        //         }
+        //         const selectedCut = crsProcess.cuts[cutIndex];
+        //         cutWidth = selectedCut.width;
+        //         availableWeight = Number(formatWeight(selectedCut.remainingWeight));
+        //         availableQuantity = selectedCut.quantity -
+        //             processes
+        //             .filter(p => p.type === 'ctl')
+        //             .flatMap(p => p.cuts)
+        //             .filter(cut => cut.dependentIndex === `${crsProcessId}-${cutIndex}`)
+        //             .reduce((sum, cut) => sum + cut.quantity, 0);
+        //     }
+
+        //     console.log(
+        //         `Available weight: ${availableWeight.toFixed(3)} TON, Production weight: ${productionWeight.toFixed(3)} TON`
+        //         );
+
+        //     // Calculate quantity based on production weight
+        //     const pieceVol = cutWidth * thickness * length;
+        //     const pieceWeight_grams = pieceVol * density / 1000;
+        //     const pieceWeight_TON = Number(formatWeight(pieceWeight_grams / 1_000_000));
+        //     console.log(`Calculated pieceWeight_TON: ${pieceWeight_TON}`);
+
+        //     let quantity = Math.floor(productionWeight / pieceWeight_TON);
+        //     if (quantity <= 0) {
+        //         alert('Production weight is too low to produce at least one piece.');
+        //         console.warn(`addCtlCut: Invalid quantity=${quantity}`);
+        //         return;
+        //     }
+
+        //     // Adjust quantity for dependent cuts
+        //     if (dependentIndex !== "-1") {
+        //         quantity = Math.min(quantity, availableQuantity);
+        //     }
+
+        //     // Validate weights with tolerance
+        //     const tolerance = 1e-6;
+        //     if (productionWeight > availableWeight + tolerance) {
+        //         alert(
+        //             `Input production weight (${productionWeight.toFixed(3)} TON) exceeds available weight (${availableWeight.toFixed(3)} TON).`);
+        //         console.warn(
+        //             `addCtlCut: productionWeight=${productionWeight} > availableWeight=${availableWeight} + ${tolerance}`
+        //             );
+        //         return;
+        //     }
+        //     if (dependentIndex === "-1" && productionWeight > balanceWeight + tolerance) {
+        //         alert(
+        //             `Input production weight (${productionWeight.toFixed(3)} TON) exceeds balance weight (${balanceWeight.toFixed(3)} TON).`);
+        //         console.warn(
+        //             `addCtlCut: productionWeight=${productionWeight} > balanceWeight=${balanceWeight} + ${tolerance}`);
+        //         return;
+        //     }
+
+        //     // Add CTL cut
+        //     const process = processes.find(p => p.id === processId);
+        //     process.cuts.push({
+        //         dependentIndex: dependentIndex,
+        //         width: cutWidth,
+        //         length,
+        //         quantity,
+        //         weight: formatWeight(productionWeight)
+        //     });
+
+        //     // Update parent CRS cut's remaining weight
+        //     if (dependentIndex !== "-1") {
+        //         const [crsProcessId, cutIndex] = dependentIndex.split('-').map(Number);
+        //         const crsProcess = processes.find(p => p.id === crsProcessId);
+        //         const previousRemainingWeight = Number(crsProcess.cuts[cutIndex].remainingWeight);
+        //         const weightDifference = Math.abs(previousRemainingWeight - productionWeight);
+        //         if (weightDifference < tolerance) {
+        //             console.log(
+        //                 `addCtlCut: Setting CRS remainingWeight to 0.000 due to full weight usage (difference=${weightDifference})`
+        //                 );
+        //             crsProcess.cuts[cutIndex].remainingWeight = formatWeight(0);
+        //         } else {
+        //             crsProcess.cuts[cutIndex].remainingWeight = formatWeight(previousRemainingWeight - productionWeight);
+        //         }
+        //         console.log(
+        //             `addCtlCut: Updated CRS cut ${crsProcessId}-${cutIndex}, remainingWeight=${crsProcess.cuts[cutIndex].remainingWeight}`
+        //             );
+        //         refreshCrsCutsTable(crsProcessId);
+        //     } else {
+        //         totalUsedWeight = Number(formatWeight(totalUsedWeight + productionWeight));
+        //         balanceWeight = Number(formatWeight(netWeight - totalUsedWeight - totalScrap));
+        //         console.log(
+        //             `addCtlCut: Independent cut, totalUsedWeight=${totalUsedWeight}, balanceWeight=${balanceWeight}`);
+        //     }
+
+        //     // Update UI
+        //     updateUsedWeight();
+        //     refreshCtlCutsTable(processId);
+        //     $(`#ctlLength-${processId}, #ctlProductionWeight-${processId}`).val('');
+        //     updateCtlDependentFields(processId);
+        //     updateCtlPreview(processId);
+        //     console.log(`CTL cut added: quantity=${quantity}, weight=${formatWeight(productionWeight)}`);
+        // }
+
+        // function addCtlCut(processId) {
+        //     console.log(`Adding CTL cut for process ${processId}`);
+        //     try {
+        //         const dependentIndex = $(`#ctlDependentCut-${processId}`).val();
+        //         const length = parseFloat($(`#ctlLength-${processId}`).val());
+        //         const productionWeight = parseFloat($(`#ctlProductionWeight-${processId}`).val());
+
+        //         console.log(
+        //             `Inputs: dependentIndex=${dependentIndex}, length=${length}, productionWeight=${productionWeight}`
+        //         );
+
+        //         // Validate inputs
+        //         if (!dependentIndex) {
+        //             alert('Please select a dependent CRS cut.');
+        //             console.warn(`addCtlCut: No dependentIndex selected`);
+        //             return;
+        //         }
+        //         if (isNaN(length) || length <= 0) {
+        //             alert('Please enter a valid length.');
+        //             console.warn(`addCtlCut: Invalid length=${length}`);
+        //             return;
+        //         }
+        //         if (isNaN(productionWeight) || productionWeight <= 0) {
+        //             alert('Please enter a valid production weight.');
+        //             console.warn(`addCtlCut: Invalid productionWeight=${productionWeight}`);
+        //             return;
+        //         }
+        //         if (thickness <= 0 || density <= 0) {
+        //             alert('Invalid coil details: Thickness or density is zero or negative.');
+        //             console.warn(`addCtlCut: Invalid coil details - thickness=${thickness}, density=${density}`);
+        //             return;
+        //         }
+
+        //         // Determine cut width and available weight
+        //         let cutWidth, availableWeight;
+        //         if (dependentIndex === "-1") {
+        //             cutWidth = width;
+        //             const usedWeight = processes
+        //                 .filter(p => p.type === 'ctl')
+        //                 .flatMap(p => p.cuts)
+        //                 .filter(cut => cut.dependentIndex === "-1")
+        //                 .reduce((sum, cut) => sum + Number(cut.weight), 0);
+        //             availableWeight = Number(formatWeight(netWeight - usedWeight - totalScrap));
+        //         } else {
+        //             const [crsProcessId, cutIndex] = dependentIndex.split('-').map(Number);
+        //             const crsProcess = processes.find(p => p.id === crsProcessId);
+        //             if (!crsProcess || !crsProcess.cuts[cutIndex]) {
+        //                 alert('Selected CRS cut is invalid.');
+        //                 console.warn(`addCtlCut: Invalid CRS cut - crsProcessId=${crsProcessId}, cutIndex=${cutIndex}`);
+        //                 return;
+        //             }
+        //             const selectedCut = crsProcess.cuts[cutIndex];
+        //             cutWidth = selectedCut.width;
+        //             availableWeight = Number(formatWeight(selectedCut.remainingWeight));
+        //         }
+
+        //         console.log(
+        //             `Available weight: ${availableWeight.toFixed(3)} TON, Production weight: ${productionWeight.toFixed(3)} TON`
+        //         );
+
+        //         // Calculate quantity based on production weight
+        //         const pieceVol = cutWidth * thickness * length;
+        //         const pieceWeight_grams = pieceVol * density / 1000;
+        //         const pieceWeight_TON = Number(formatWeight(pieceWeight_grams / 1_000_000));
+        //         console.log(`Calculated pieceWeight_TON: ${pieceWeight_TON}`);
+
+        //         let quantity = Math.floor(productionWeight / pieceWeight_TON);
+        //         if (quantity <= 0) {
+        //             alert('Production weight is too low to produce at least one piece.');
+        //             console.warn(`addCtlCut: Invalid quantity=${quantity}`);
+        //             return;
+        //         }
+
+        //         // Adjust quantity based on available weight, not CRS quantity
+        //         const maxQuantityFromWeight = Math.floor(availableWeight / pieceWeight_TON);
+        //         console.log(`Debug: Before min - quantity=${quantity}, maxQuantityFromWeight=${maxQuantityFromWeight}`);
+        //         quantity = Math.min(quantity, maxQuantityFromWeight);
+        //         console.log(`Debug: After min - quantity=${quantity}`);
+
+        //         // Validate weights with tolerance
+        //         const tolerance = 1e-6;
+        //         if (productionWeight > availableWeight + tolerance) {
+        //             alert(
+        //                 `Input production weight (${productionWeight.toFixed(3)} TON) exceeds available weight (${availableWeight.toFixed(3)} TON).`
+        //             );
+        //             console.warn(
+        //                 `addCtlCut: productionWeight=${productionWeight} > availableWeight=${availableWeight} + ${tolerance}`
+        //             );
+        //             return;
+        //         }
+        //         if (dependentIndex === "-1" && productionWeight > balanceWeight + tolerance) {
+        //             alert(
+        //                 `Input production weight (${productionWeight.toFixed(3)} TON) exceeds balance weight (${balanceWeight.toFixed(3)} TON).`
+        //             );
+        //             console.warn(
+        //                 `addCtlCut: productionWeight=${productionWeight} > balanceWeight=${balanceWeight} + ${tolerance}`
+        //             );
+        //             return;
+        //         }
+
+        //         // Add CTL cut
+        //         const process = processes.find(p => p.id === processId);
+        //         process.cuts.push({
+        //             dependentIndex: dependentIndex,
+        //             width: cutWidth,
+        //             length,
+        //             quantity,
+        //             weight: formatWeight(productionWeight)
+        //         });
+
+        //         // Update parent CRS cut's remaining weight
+        //         if (dependentIndex !== "-1") {
+        //             const [crsProcessId, cutIndex] = dependentIndex.split('-').map(Number);
+        //             const crsProcess = processes.find(p => p.id === crsProcessId);
+        //             const previousRemainingWeight = Number(crsProcess.cuts[cutIndex].remainingWeight);
+        //             const weightDifference = Math.abs(previousRemainingWeight - productionWeight);
+        //             if (weightDifference < tolerance) {
+        //                 console.log(
+        //                     `addCtlCut: Setting CRS remainingWeight to 0.000 due to full weight usage (difference=${weightDifference})`
+        //                 );
+        //                 crsProcess.cuts[cutIndex].remainingWeight = formatWeight(0);
+        //             } else {
+        //                 crsProcess.cuts[cutIndex].remainingWeight = formatWeight(previousRemainingWeight -
+        //                 productionWeight);
+        //             }
+        //             console.log(
+        //                 `addCtlCut: Updated CRS cut ${crsProcessId}-${cutIndex}, remainingWeight=${crsProcess.cuts[cutIndex].remainingWeight}`
+        //             );
+        //             refreshCrsCutsTable(crsProcessId);
+        //         } else {
+        //             totalUsedWeight = Number(formatWeight(totalUsedWeight + productionWeight));
+        //             balanceWeight = Number(formatWeight(netWeight - totalUsedWeight - totalScrap));
+        //             console.log(
+        //                 `addCtlCut: Independent cut, totalUsedWeight=${totalUsedWeight}, balanceWeight=${balanceWeight}`
+        //             );
+        //         }
+
+        //         // Update UI
+        //         updateUsedWeight();
+        //         refreshCtlCutsTable(processId);
+        //         $(`#ctlLength-${processId}, #ctlProductionWeight-${processId}`).val('');
+        //         updateCtlDependentFields(processId);
+        //         updateCtlPreview(processId);
+        //         console.log(`CTL cut added: quantity=${quantity}, weight=${formatWeight(productionWeight)}`);
+        //     } catch (error) {
+        //         console.error(`Error in addCtlCut for process ${processId}:`, error);
+        //     }
+        // }
 
         function validateCoilDetails() {
             let isValid = true;
@@ -526,7 +821,7 @@
             updateBalance();
             console.log(
                 `setCoilDetails: netWeight=${netWeight}, width=${width}, thickness=${thickness}, density=${density}, coilLength=${coilLength}`
-                );
+            );
             return true;
         }
 
@@ -598,7 +893,7 @@
                     const netWeightVal = parseFloat(crrInfo.net_weight);
                     console.log(
                         `Coil Details: gradeId=${gradeId}, thickness=${thicknessVal}, density=${densityVal}, width=${widthVal}, netWeight=${netWeightVal}`
-                        );
+                    );
                     const gradeSelect = $('#grade_id');
                     gradeSelect.val(gradeId);
                     gradeSelect.prop('disabled', true);
@@ -744,7 +1039,7 @@
             balanceWeight = Number(formatWeight(netWeight - totalUsedWeight));
             console.log(
                 `removeCrsCut: processId=${processId}, index=${index}, cutWeight=${cut.weight}, totalUsedWeight=${totalUsedWeight}, balanceWeight=${balanceWeight}`
-                );
+            );
             updateUsedWeight();
             refreshCrsCutsTable(processId);
             refreshCrsDependentOptions();
@@ -778,8 +1073,35 @@
             updateCtlPreview(processId);
             console.log(
                 `updateCtlDependentFields: processId=${processId}, selectedIndex=${selectedIndex}, cutWidth=${cutWidth}, availableWeight=${availableWeight}`
-                );
+            );
         }
+
+        // function refreshCtlCutsTable(processId) {
+        //     const tableBody = $(`#ctlCutsTable-${processId}`);
+        //     tableBody.empty();
+        //     const process = processes.find(p => p.id === processId);
+        //     let ctlTotalWeight = 0;
+        //     process.cuts.forEach((cut, index) => {
+        //         ctlTotalWeight = Number(formatWeight(ctlTotalWeight + Number(cut.weight)));
+        //         const depWidth = cut.dependentIndex === "-1" ? width : (function() {
+        //             const [crsProcessId, cutIndex] = cut.dependentIndex.split('-').map(Number);
+        //             const crsProcess = processes.find(p => p.id === crsProcessId);
+        //             return crsProcess.cuts[cutIndex].width;
+        //         })();
+        //         const formattedQuantity = cut.quantity.toLocaleString('en-US');
+        //         tableBody.append(`
+    //             <tr>
+    //                 <td>${depWidth.toFixed(1)}mm</td>
+    //                 <td>${cut.length.toFixed(1)}</td>
+    //                 <td>${formattedQuantity}</td>
+    //                 <td>${cut.weight}</td>
+    //                 <td><button class="btn btn-sm btn-danger remove-ctl-cut" data-process-id="${processId}" data-index="${index}">Remove</button></td>
+    //             </tr>`);
+        //     });
+        //     $(`#ctlTotalWeight-${processId}`).text(formatWeight(ctlTotalWeight));
+        //     console.log(`refreshCtlCutsTable: processId=${processId}, ctlTotalWeight=${ctlTotalWeight}`);
+        // }
+
 
         function refreshCtlCutsTable(processId) {
             const tableBody = $(`#ctlCutsTable-${processId}`);
@@ -791,21 +1113,23 @@
                 const depWidth = cut.dependentIndex === "-1" ? width : (function() {
                     const [crsProcessId, cutIndex] = cut.dependentIndex.split('-').map(Number);
                     const crsProcess = processes.find(p => p.id === crsProcessId);
-                    return crsProcess.cuts[cutIndex].width;
+                    return crsProcess.cuts[cutIndex]?.width || 0; // Fallback to 0 if cut is invalid
                 })();
-                const formattedQuantity = cut.quantity.toLocaleString('en-US');
+                const formattedQuantity = cut.quantity.toLocaleString('en-US'); // Use stored quantity directly
                 tableBody.append(`
-                    <tr>
-                        <td>${depWidth.toFixed(1)}mm</td>
-                        <td>${cut.length.toFixed(1)}</td>
-                        <td>${formattedQuantity}</td>
-                        <td>${cut.weight}</td>
-                        <td><button class="btn btn-sm btn-danger remove-ctl-cut" data-process-id="${processId}" data-index="${index}">Remove</button></td>
-                    </tr>`);
+            <tr>
+                <td>${depWidth.toFixed(1)}mm</td>
+                <td>${cut.length.toFixed(1)}</td>
+                <td>${formattedQuantity}</td>
+                <td>${cut.weight}</td>
+                <td><button class="btn btn-sm btn-danger remove-ctl-cut" data-process-id="${processId}" data-index="${index}">Remove</button></td>
+            </tr>`);
             });
             $(`#ctlTotalWeight-${processId}`).text(formatWeight(ctlTotalWeight));
-            console.log(`refreshCtlCutsTable: processId=${processId}, ctlTotalWeight=${ctlTotalWeight}`);
+            console.log(`refreshCtlCutsTable: processId=${processId}, ctlTotalWeight=${ctlTotalWeight}, cuts=`, process
+                .cuts);
         }
+
 
         function removeCtlCut(processId, index) {
             const process = processes.find(p => p.id === processId);
@@ -819,14 +1143,14 @@
                 crsProcess.cuts[cutIndex].remainingWeight = formatWeight(previousRemainingWeight + Number(cut.weight));
                 console.log(
                     `removeCtlCut: dependentIndex=${cut.dependentIndex}, crsProcessId=${crsProcessId}, cutIndex=${cutIndex}, restoredWeight=${cut.weight}, newRemainingWeight=${crsProcess.cuts[cutIndex].remainingWeight}`
-                    );
+                );
                 refreshCrsCutsTable(crsProcessId);
             } else {
                 totalUsedWeight = Number(formatWeight(totalUsedWeight - Number(cut.weight)));
                 balanceWeight = Number(formatWeight(netWeight - totalUsedWeight));
                 console.log(
                     `removeCtlCut: independent cut, cutWeight=${cut.weight}, totalUsedWeight=${totalUsedWeight}, balanceWeight=${balanceWeight}`
-                    );
+                );
             }
             process.cuts.splice(index, 1);
             updateUsedWeight();
@@ -867,16 +1191,108 @@
             console.log('resetPlan: processes cleared, totalUsedWeight=0, balanceWeight=', balanceWeight);
         }
 
+        // function updateCtlPreview(processId) {
+        //     console.log(`updateCtlPreview called for processId=${processId}`);
+
+        //     const length = parseFloat($(`#ctlLength-${processId}`).val());
+        //     const productionWeight = parseFloat($(`#ctlProductionWeight-${processId}`).val());
+        //     const selectedIndex = $(`#ctlDependentCut-${processId}`).val();
+
+        //     console.log(
+        //         `Inputs: length=${length}, productionWeight=${productionWeight}, selectedIndex=${selectedIndex}, thickness=${thickness}, density=${density}`
+        //     );
+
+        //     // Reset preview if inputs are invalid
+        //     if (!selectedIndex || isNaN(length) || length <= 0 || isNaN(productionWeight) || productionWeight <= 0) {
+        //         $(`#previewCtlQuantity-${processId}`).val('0');
+        //         $(`#previewActualWeight-${processId}`).val('0.000');
+        //         console.warn(
+        //             `updateCtlPreview: Invalid inputs - selectedIndex=${selectedIndex}, length=${length}, productionWeight=${productionWeight}`
+        //         );
+        //         return;
+        //     }
+
+        //     // Validate coil details
+        //     if (thickness <= 0 || density <= 0) {
+        //         $(`#previewCtlQuantity-${processId}`).val('0');
+        //         $(`#previewActualWeight-${processId}`).val('0.000');
+        //         console.warn(`updateCtlPreview: Invalid coil details - thickness=${thickness}, density=${density}`);
+        //         alert('Invalid coil details: Thickness or density is zero or negative. Please check coil selection.');
+        //         return;
+        //     }
+
+        //     // Determine cut width
+        //     let cutWidth;
+        //     if (selectedIndex === "-1") {
+        //         cutWidth = width;
+        //     } else {
+        //         const [crsProcessId, cutIndex] = selectedIndex.split('-').map(Number);
+        //         const crsProcess = processes.find(p => p.id === crsProcessId);
+        //         if (!crsProcess || !crsProcess.cuts[cutIndex]) {
+        //             $(`#previewCtlQuantity-${processId}`).val('0');
+        //             $(`#previewActualWeight-${processId}`).val('0.000');
+        //             console.warn(`updateCtlPreview: Invalid CRS cut - crsProcessId=${crsProcessId}, cutIndex=${cutIndex}`);
+        //             alert('Selected CRS cut is invalid. Please select a valid CRS cut.');
+        //             return;
+        //         }
+        //         cutWidth = crsProcess.cuts[cutIndex].width;
+        //     }
+
+        //     // Validate cut width
+        //     if (cutWidth <= 0) {
+        //         $(`#previewCtlQuantity-${processId}`).val('0');
+        //         $(`#previewActualWeight-${processId}`).val('0.000');
+        //         console.warn(`updateCtlPreview: Invalid cutWidth=${cutWidth}`);
+        //         return;
+        //     }
+
+        //     // Calculate piece weight
+        //     const pieceVol = formatWeight(cutWidth * thickness * length);
+        //     const pieceWeight_grams = formatWeight(pieceVol * density / 1000);
+        //     const pieceWeight_TON = formatWeight(pieceWeight_grams / 1_000_000);
+        //     const rawPieceVol = cutWidth * thickness * length;
+        //     const rawPieceWeight_grams = rawPieceVol * density / 1000;
+        //     const rawPieceWeight_TON = rawPieceWeight_grams / 1_000_000;
+        //     console.log(
+        //         `Calculations: pieceVol=${pieceVol}, pieceWeight_grams=${pieceWeight_grams}, pieceWeight_TON=${pieceWeight_TON}`
+        //     );
+
+        //     // Calculate quantity and actual weight
+        //     // const quantity = Math.floor(productionWeight / pieceWeight_TON);
+        //     // const actualWeight = Number(formatWeight(quantity * pieceWeight_TON));
+        //     const quantity = Math.floor(productionWeight / rawPieceWeight_TON);
+        //     const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
+        //     // Check if quantity is valid and finite
+        //     if (!isFinite(quantity) || quantity < 0) {
+        //         $(`#previewCtlQuantity-${processId}`).val('0');
+        //         $(`#previewActualWeight-${processId}`).val('0.000');
+        //         console.warn(`updateCtlPreview: Invalid quantity=${quantity}`);
+        //         return;
+        //     }
+
+        //     console.log(`Results: quantity=${quantity}, actualWeight=${actualWeight}`);
+
+        //     // Format quantity with commas for readability
+        //     const formattedQuantity = quantity.toLocaleString('en-US');
+
+        //     // Update preview
+        //     $(`#previewCtlQuantity-${processId}`).val(formattedQuantity);
+        //     $(`#previewActualWeight-${processId}`).val(formatWeight(actualWeight));
+
+        //     // Verify DOM update
+        //     console.log(
+        //         `DOM Update: previewCtlQuantity=${$(`#previewCtlQuantity-${processId}`).val()}, previewActualWeight=${$(`#previewActualWeight-${processId}`).val()}`
+        //     );
+        // }
+
         function updateCtlPreview(processId) {
             console.log(`updateCtlPreview called for processId=${processId}`);
-
             const length = parseFloat($(`#ctlLength-${processId}`).val());
             const productionWeight = parseFloat($(`#ctlProductionWeight-${processId}`).val());
             const selectedIndex = $(`#ctlDependentCut-${processId}`).val();
-
             console.log(
                 `Inputs: length=${length}, productionWeight=${productionWeight}, selectedIndex=${selectedIndex}, thickness=${thickness}, density=${density}`
-                );
+            );
 
             // Reset preview if inputs are invalid
             if (!selectedIndex || isNaN(length) || length <= 0 || isNaN(productionWeight) || productionWeight <= 0) {
@@ -884,16 +1300,15 @@
                 $(`#previewActualWeight-${processId}`).val('0.000');
                 console.warn(
                     `updateCtlPreview: Invalid inputs - selectedIndex=${selectedIndex}, length=${length}, productionWeight=${productionWeight}`
-                    );
+                );
                 return;
             }
 
-            // Validate coil details
             if (thickness <= 0 || density <= 0) {
                 $(`#previewCtlQuantity-${processId}`).val('0');
                 $(`#previewActualWeight-${processId}`).val('0.000');
                 console.warn(`updateCtlPreview: Invalid coil details - thickness=${thickness}, density=${density}`);
-                alert('Invalid coil details: Thickness or density is zero or negative. Please check coil selection.');
+                alert('Invalid coil details: Thickness or density is zero or negative.');
                 return;
             }
 
@@ -908,13 +1323,12 @@
                     $(`#previewCtlQuantity-${processId}`).val('0');
                     $(`#previewActualWeight-${processId}`).val('0.000');
                     console.warn(`updateCtlPreview: Invalid CRS cut - crsProcessId=${crsProcessId}, cutIndex=${cutIndex}`);
-                    alert('Selected CRS cut is invalid. Please select a valid CRS cut.');
+                    alert('Selected CRS cut is invalid.');
                     return;
                 }
                 cutWidth = crsProcess.cuts[cutIndex].width;
             }
 
-            // Validate cut width
             if (cutWidth <= 0) {
                 $(`#previewCtlQuantity-${processId}`).val('0');
                 $(`#previewActualWeight-${processId}`).val('0.000');
@@ -923,23 +1337,18 @@
             }
 
             // Calculate piece weight
-            const pieceVol = formatWeight(cutWidth * thickness * length);
-            const pieceWeight_grams = formatWeight(pieceVol * density / 1000);
-            const pieceWeight_TON = formatWeight(pieceWeight_grams / 1_000_000);
-            const rawPieceVol = cutWidth * thickness * length;
-            const rawPieceWeight_grams = rawPieceVol * density / 1000;
-            const rawPieceWeight_TON = rawPieceWeight_grams / 1_000_000;
-                        console.log(
+            const pieceVol = cutWidth * thickness * length;
+            const pieceWeight_grams = pieceVol * density / 1000;
+            const pieceWeight_TON = Number(formatWeight(pieceWeight_grams / 1_000_000));
+            console.log(
                 `Calculations: pieceVol=${pieceVol}, pieceWeight_grams=${pieceWeight_grams}, pieceWeight_TON=${pieceWeight_TON}`
-                );
+            );
 
             // Calculate quantity and actual weight
-            // const quantity = Math.floor(productionWeight / pieceWeight_TON);
-            // const actualWeight = Number(formatWeight(quantity * pieceWeight_TON));
-                        const quantity = Math.floor(productionWeight / rawPieceWeight_TON);
-const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
-            // Check if quantity is valid and finite
-            if (!isFinite(quantity) || quantity < 0) {
+            const quantity = Math.floor(productionWeight / pieceWeight_TON);
+            const actualWeight = Number(formatWeight(quantity * pieceWeight_TON));
+
+            if (!isFinite(quantity) || quantity <= 0) {
                 $(`#previewCtlQuantity-${processId}`).val('0');
                 $(`#previewActualWeight-${processId}`).val('0.000');
                 console.warn(`updateCtlPreview: Invalid quantity=${quantity}`);
@@ -947,18 +1356,12 @@ const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
             }
 
             console.log(`Results: quantity=${quantity}, actualWeight=${actualWeight}`);
-
-            // Format quantity with commas for readability
             const formattedQuantity = quantity.toLocaleString('en-US');
-
-            // Update preview
             $(`#previewCtlQuantity-${processId}`).val(formattedQuantity);
             $(`#previewActualWeight-${processId}`).val(formatWeight(actualWeight));
-
-            // Verify DOM update
             console.log(
                 `DOM Update: previewCtlQuantity=${$(`#previewCtlQuantity-${processId}`).val()}, previewActualWeight=${$(`#previewActualWeight-${processId}`).val()}`
-                );
+            );
         }
 
         function addProcess(processType) {
@@ -1048,7 +1451,7 @@ const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
                 $(`#ctlDependentCut-${newProcessId}`).on('change', () => {
                     console.log(
                         `ctlDependentCut-${newProcessId} changed, value: ${$(`#ctlDependentCut-${newProcessId}`).val()}`
-                        );
+                    );
                     updateCtlDependentFields(newProcessId);
                 });
                 $(`#ctlLength-${newProcessId}`).on('input change', () => {
@@ -1058,7 +1461,7 @@ const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
                 $(`#ctlProductionWeight-${newProcessId}`).on('input change', () => {
                     console.log(
                         `ctlProductionWeight-${newProcessId} input, value: ${$(`#ctlProductionWeight-${newProcessId}`).val()}`
-                        );
+                    );
                     updateCtlPreview(newProcessId);
                 });
                 $(`#crsWidth-${newProcessId}`).on('input', function() {
@@ -1115,14 +1518,14 @@ const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
                                 Number(cut.weight));
                             console.log(
                                 `deleteProcess: CTL processId=${processId}, dependentIndex=${cut.dependentIndex}, crsProcessId=${crsProcessId}, cutIndex=${cutIndex}, restoredWeight=${cut.weight}, newRemainingWeight=${crsProcess.cuts[cutIndex].remainingWeight}`
-                                );
+                            );
                             refreshCrsCutsTable(crsProcessId);
                         }
                     } else {
                         totalUsedWeight = Number(formatWeight(totalUsedWeight - Number(cut.weight)));
                         console.log(
                             `deleteProcess: independent cut, cutWeight=${cut.weight}, totalUsedWeight=${totalUsedWeight}`
-                            );
+                        );
                     }
                 });
             }
@@ -1134,7 +1537,7 @@ const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
             $('#process-sections').append($('.process-buttons'));
             console.log(
                 `deleteProcess: processId=${processId}, totalUsedWeight=${totalUsedWeight}, balanceWeight=${balanceWeight}`
-                );
+            );
         }
 
         function populateDeleteProcessModal() {
@@ -1187,7 +1590,7 @@ const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
                     $('#newProcessType').append('<option value="crs">CRS – Cut to Width</option>');
                 }
                 $('#newProcessType').append('<option value="ctl">CTL – Cut to Length</option>');
-                 $('#newProcessType').append('<option value="ctl">NARROW CTL – Cut to Length</option>');
+                $('#newProcessType').append('<option value="ctl">NARROW CTL – Cut to Length</option>');
                 $('#addProcessModal').modal('show');
             });
 
@@ -1243,7 +1646,7 @@ const actualWeight = Number((quantity * rawPieceWeight_TON).toFixed(3));
                 const planData = {
                     client_id: $('#client_id').val(),
                     coil_id: $('#crr_no').val(),
-                     cut_id: $('#cut_id').val()||null,
+                    cut_id: $('#cut_id').val() || null,
                     inward_id: $('#inward_id').val(),
                     grade_id: $('#grade_id').val() || null,
                     total_used_weight: formatWeight(totalUsedWeight),

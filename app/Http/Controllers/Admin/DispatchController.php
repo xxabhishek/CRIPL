@@ -39,14 +39,464 @@ class DispatchController extends Controller
         // $this->middleware('permission:download-dc', ['only' => ['downloadDC']]);
     }
 
+
+    // mam code
+    // public function index()
+    // {
+    //     try {
+
+    //         $dispatches = Dispatch::select('plan_id')
+    //             ->with([
+
+
+    //                 'plan.client',
+    //                 'plan.coil',
+    //                 'plan.processes.crsCuts',
+    //                 'plan.processes.ctlCuts' => function ($query) {
+    //                     $query->with([
+    //                         'packingList' => function ($q) {
+    //                             $q->select('plan_id', 'cut_id', 'complete_packet_count', 'partial_packet_count', 'complete_packet_wt', 'partial_packet_wt');
+    //                         }
+    //                     ]);
+    //                 },
+    //                 'plan.underProductionCuts',
+    //             ])
+    //             ->where('dispatch_option', 'dispatch')
+    //             ->groupBy('plan_id')
+    //             ->latest('plan_id')
+    //             ->paginate(10);
+
+    //         // Log the fetched dispatches for debugging
+    //         Log::debug('Dispatches fetched', [
+    //             'plan_ids' => $dispatches->pluck('plan_id')->toArray(),
+    //             'total_plans' => $dispatches->count(),
+    //         ]);
+
+    //         // Process dispatches to include status, weight, and packet calculations
+    //         $dispatches->getCollection()->transform(function ($dispatch) {
+    //             $plan = $dispatch->plan;
+    //             $coil = $plan->coil;
+
+    //             $totalWeight = 0;
+    //             $dispatchedWeight = 0;
+    //             $balanceWeight = 0;
+    //             $dispatchedPackets = 0;
+    //             $isFullyDispatched = true;
+    //             $cutsCount = 0;
+    //             $coilBalance = 0;
+    //             // $scrapwt = 0;
+
+    //             // Track weights for debugging
+    //             $weightContributions = [];
+
+    //             // Check if coil is dispatched
+    //             $coilDispatched = Dispatch::where('plan_id', $plan->id)
+    //                 ->where('type', 'coil')
+    //                 ->where('dispatch_option', 'dispatch')
+    //                 // ->where('complete_packet_wt',)
+    //                 ->exists();
+    //             // dd($plan);
+
+    //             // Set coil balance
+    //             if ($coilDispatched) {
+    //                 $coilDispatch = Dispatch::where('plan_id', $plan->id)
+    //                     ->where('type', 'coil')
+    //                     ->where('dispatch_option', 'dispatch')
+    //                     ->first();
+    //                 $coilDispatchedWt = $coilDispatch->dispatched_wt ?? 0;
+    //                 if (($coil->balance_coil ?? 0) == 0) {
+    //                     $coilBalance = $coilDispatchedWt;
+    //                 } else {
+    //                     $coilBalance = 0;
+    //                 }
+    //             } else {
+    //                 $coilBalance = $coil->balance_coil ?? 0;
+    //             }
+
+    //             $weightContributions[] = [
+    //                 'type' => $coilDispatched ? 'coil_dispatched' : 'coil_not_dispatched',
+    //                 'coil_balance' => $coilBalance,
+    //                 'balance_coil' => $coil->balance_coil ?? 0,
+    //                 'dispatched_wt' => $coilDispatched ? ($coilDispatch->dispatched_wt ?? 0) : 0,
+    //             ];
+
+    //             // Calculate total weight from under_production_cuts
+    //             $underProductionCuts = $plan->underProductionCuts ?? collect([]);
+    //             $dispatchedCutIds = []; // Track dispatched cut IDs
+
+    //             // Calculate weights
+    //             foreach ($underProductionCuts as $cut) {
+    //                 $cutsCount++;
+    //                 $prodWeight = 0;
+
+    //                 if ($cut->cut_type == 'crs') {
+    //                     // Check for dependent CTL cuts
+    //                     $dependentCtlCuts = PlanCtlCut::where('crs_id', $cut->cut_id)->get();
+    //                     $ctlProdWeightSum = 0;
+
+    //                     if ($dependentCtlCuts->isNotEmpty()) {
+    //                         foreach ($dependentCtlCuts as $ctlCut) {
+    //                             $ctlUnderProduction = $underProductionCuts
+    //                                 ->where('cut_type', 'ctl')
+    //                                 ->where('cut_id', $ctlCut->ctl_cut_id)
+    //                                 ->first();
+    //                             if ($ctlUnderProduction) {
+    //                                 $ctlProdWeightSum += $ctlUnderProduction->prod_weight ?? 0;
+    //                             }
+    //                         }
+    //                         $prodWeight = max(0, ($cut->prod_weight ?? 0) - $ctlProdWeightSum);
+    //                     } else {
+    //                         $prodWeight = $cut->prod_weight ?? 0;
+    //                     }
+    //                 } elseif ($cut->cut_type == 'ctl') {
+    //                     // Include CTL cut weight
+    //                     $prodWeight = $cut->prod_weight ?? 0;
+    //                 }
+
+    //                 $totalWeight += $prodWeight;
+
+    //                 $weightContributions[] = [
+    //                     'type' => 'under_production_cut',
+    //                     'cut_id' => $cut->cut_id,
+    //                     'cut_type' => $cut->cut_type,
+    //                     'prod_weight' => $prodWeight,
+    //                     'has_crs_dependency' => $cut->cut_type == 'ctl' ? (PlanCtlCut::where('ctl_cut_id', $cut->cut_id)->first()->crs_id ?? false) : false,
+    //                     'dependent_ctl_weight_sum' => $cut->cut_type == 'crs' ? $ctlProdWeightSum : 0,
+    //                 ];
+
+    //                 // Check if this cut is dispatched
+    //                 $dispatchedCuts = Dispatch::where('plan_id', $plan->id)
+    //                     ->where('cut_id', $cut->cut_id)
+    //                     ->where('type', $cut->cut_type)
+    //                     ->where('dispatch_option', 'dispatch')
+    //                     ->get();
+
+    //                 if ($dispatchedCuts->isNotEmpty() && !in_array($cut->cut_id . '-' . $cut->cut_type, $dispatchedCutIds)) {
+    //                     $totalDispatchedWt = $dispatchedCuts->sum('dispatched_wt');
+    //                     $totalDispatchedPackets = $dispatchedCuts->sum('packets');
+    //                     $dispatchedWeight += $totalDispatchedWt;
+    //                     $dispatchedPackets += $totalDispatchedPackets;
+    //                     $dispatchedCutIds[] = $cut->cut_id . '-' . $cut->cut_type;
+
+    //                     $weightContributions[] = [
+    //                         'type' => 'dispatched_cut',
+    //                         'cut_id' => $cut->cut_id,
+    //                         'cut_type' => $cut->cut_type,
+    //                         'dispatched_wt' => $totalDispatchedWt,
+    //                         'dispatched_packets' => $totalDispatchedPackets,
+    //                         'dispatch_count' => $dispatchedCuts->count(),
+    //                     ];
+    //                 } else {
+    //                     $isFullyDispatched = false;
+    //                 }
+    //             }
+
+    //             // Add dispatched coil weight to dispatched_weight
+    //             if ($coilDispatched) {
+    //                 $coilDispatch = Dispatch::where('plan_id', $plan->id)
+    //                     ->where('type', 'coil')
+    //                     ->where('dispatch_option', 'dispatch')
+    //                     ->first();
+    //                 $coilDispatchedWt = $coilDispatch->dispatched_wt ?? 0;
+    //                 $dispatchedWeight += $coilDispatchedWt;
+
+    //                 $weightContributions[] = [
+    //                     'type' => 'coil_dispatched_weight',
+    //                     'dispatched_wt' => $coilDispatchedWt,
+    //                 ];
+    //             }
+
+    //             // Calculate balance weight
+    //             // Calculate scrap weight
+    //             $scrapWeight = Scrap::where('plan_id', $plan->id)
+    //                 ->whereIn('process_type', ['ctl', 'crs'])
+    //                 ->sum(DB::raw('COALESCE(scrap_weight, 0)'));
+
+    //             // Calculate balance weight
+    //             $balanceWeight = max(0, $totalWeight - $dispatchedWeight - $scrapWeight);
+
+    //             // Determine status
+    //             $status = $plan->status === 'dispatched' ? 'Dispatched' :
+    //                 ($plan->status === 'production_completed' ? 'Production Completed' :
+    //                     ($plan->status === 'partially_dispatch' ? 'Partially Dispatched' : ''));
+
+    //             $crr_no = $dispatch->crr_no ?? $coil->crr_no ?? 'N/A';
+
+    //             // Log calculations
+    //             Log::debug('Dispatch cuts processed', [
+    //                 'plan_id' => $plan->id,
+    //                 'cuts_count' => $cutsCount,
+    //                 'total_weight' => $totalWeight,
+    //                 'dispatched_weight' => $dispatchedWeight,
+    //                 'scrap_weight' => $scrapWeight,
+    //                 'balance_weight' => $balanceWeight,
+    //                 'dispatched_packets' => $dispatchedPackets,
+    //                 'coil_balance' => $coilBalance,
+    //                 'coil_dispatched' => $coilDispatched,
+    //                 'plan_status' => $plan->status,
+    //                 'status' => $status,
+    //                 'crr_no' => $crr_no,
+    //                 'weight_contributions' => $weightContributions,
+    //             ]);
+
+    //             // Attach calculated fields
+    //             $dispatch->plan_id = $plan->id;
+    //             $dispatch->client_name = $plan->client->client_name ?? 'N/A';
+    //             $dispatch->dispatch_status = $status;
+    //             $dispatch->total_weight = $totalWeight;
+    //             $dispatch->dispatched_weight = $dispatchedWeight;
+    //             $dispatch->balance_weight = $balanceWeight;
+    //             $dispatch->coil_balance = $coilBalance;
+    //             $dispatch->dispatched_packets = $dispatchedPackets;
+    //             $dispatch->coil_dispatched = $coilDispatched;
+    //             $dispatch->crr_no = $crr_no;
+
+    //             return $dispatch;
+    //         });
+
+    //         return view('admin.dispatch.index', ['dispatches' => $dispatches]);
+    //     } catch (\Exception $e) {
+    //         Log::error('Error in DispatchController::index', [
+    //             'error' => $e->getMessage(),
+    //             'trace' => $e->getTraceAsString(),
+    //         ]);
+    //         return redirect()->back()->with('error', 'Failed to load dispatch records: ' . $e->getMessage());
+    //     }
+    // }
+
+
+
+
+
+
+
+    //from live
+    // public function index()
+    // {
+    //     try {
+    //         // Fetch dispatch records with relationships, grouped by plan_id
+    //         $dispatches = Dispatch::select('plan_id')
+    //             ->with([
+    //                 'plan.client',
+    //                 'plan.coil',
+    //                 'plan.processes.crsCuts',
+    //                 'plan.processes.ctlCuts' => function ($query) {
+    //                     $query->with([
+    //                         'packingList' => function ($q) {
+    //                             $q->select('plan_id', 'cut_id', 'complete_packet_count', 'partial_packet_count', 'complete_packet_wt', 'partial_packet_wt');
+    //                         }
+    //                     ]);
+    //                 },
+    //                 'plan.underProductionCuts',
+    //             ])
+    //             ->where('dispatch_option', 'dispatch')
+    //             ->groupBy('plan_id')
+    //             ->latest('plan_id')
+    //             ->paginate(10);
+
+    //         // Log the fetched dispatches for debugging
+    //         Log::debug('Dispatches fetched', [
+    //             'plan_ids' => $dispatches->pluck('plan_id')->toArray(),
+    //             'total_plans' => $dispatches->count(),
+    //         ]);
+
+    //         // Process dispatches to include status, weight, and packet calculations
+    //         $dispatches->getCollection()->transform(function ($dispatch) {
+    //             $plan = $dispatch->plan;
+    //             $coil = $plan->coil;
+
+    //             $totalWeight = 0;
+    //             $dispatchedWeight = 0;
+    //             $balanceWeight = 0;
+    //             $dispatchedPackets = 0;
+    //             $isFullyDispatched = true;
+    //             $cutsCount = 0;
+    //             $coilBalance = 0;
+
+    //             // Track weights for debugging
+    //             $weightContributions = [];
+
+    //             // Check if coil is dispatched
+    //             $coilDispatched = Dispatch::where('plan_id', $plan->id)
+    //                 ->where('type', 'coil')
+    //                 ->where('dispatch_option', 'dispatch')
+    //                 ->exists();
+
+    //             // Set coil balance
+    //             if ($coilDispatched) {
+    //                 $coilDispatch = Dispatch::where('plan_id', $plan->id)
+    //                     ->where('type', 'coil')
+    //                     ->where('dispatch_option', 'dispatch')
+    //                     ->first();
+    //                 $coilDispatchedWt = $coilDispatch->dispatched_wt ?? 0;
+    //                 if (($coil->balance_coil ?? 0) == 0) {
+    //                     $coilBalance = $coilDispatchedWt;
+    //                 } else {
+    //                     $coilBalance = 0;
+    //                 }
+    //             } else {
+    //                 $coilBalance = $coil->balance_coil ?? 0;
+    //             }
+
+    //             $weightContributions[] = [
+    //                 'type' => $coilDispatched ? 'coil_dispatched' : 'coil_not_dispatched',
+    //                 'coil_balance' => $coilBalance,
+    //                 'balance_coil' => $coil->balance_coil ?? 0,
+    //                 'dispatched_wt' => $coilDispatched ? ($coilDispatch->dispatched_wt ?? 0) : 0,
+    //             ];
+
+    //             // Calculate total weight from under_production_cuts
+    //             $underProductionCuts = $plan->underProductionCuts ?? collect([]);
+    //             $dispatchedCutIds = []; // Track dispatched cut IDs
+
+    //             // Calculate weights
+    //             foreach ($underProductionCuts as $cut) {
+    //                 $cutsCount++;
+    //                 $prodWeight = 0;
+
+    //                 if ($cut->cut_type == 'crs') {
+    //                     // Check for dependent CTL cuts
+    //                     $dependentCtlCuts = PlanCtlCut::where('crs_id', $cut->cut_id)->get();
+    //                     $ctlProdWeightSum = 0;
+
+    //                     if ($dependentCtlCuts->isNotEmpty()) {
+    //                         foreach ($dependentCtlCuts as $ctlCut) {
+    //                             $ctlUnderProduction = $underProductionCuts
+    //                                 ->where('cut_type', 'ctl')
+    //                                 ->where('cut_id', $ctlCut->ctl_cut_id)
+    //                                 ->first();
+    //                             if ($ctlUnderProduction) {
+    //                                 $ctlProdWeightSum += $ctlUnderProduction->prod_weight ?? 0;
+    //                             }
+    //                         }
+    //                         $prodWeight = max(0, ($cut->prod_weight ?? 0) - $ctlProdWeightSum);
+    //                     } else {
+    //                         $prodWeight = $cut->prod_weight ?? 0;
+    //                     }
+    //                 } elseif ($cut->cut_type == 'ctl') {
+    //                     // Include CTL cut weight
+    //                     $prodWeight = $cut->prod_weight ?? 0;
+    //                 }
+
+    //                 $totalWeight += $prodWeight;
+
+    //                 $weightContributions[] = [
+    //                     'type' => 'under_production_cut',
+    //                     'cut_id' => $cut->cut_id,
+    //                     'cut_type' => $cut->cut_type,
+    //                     'prod_weight' => $prodWeight,
+    //                     'has_crs_dependency' => $cut->cut_type == 'ctl' ? (PlanCtlCut::where('ctl_cut_id', $cut->cut_id)->first()->crs_id ?? false) : false,
+    //                     'dependent_ctl_weight_sum' => $cut->cut_type == 'crs' ? $ctlProdWeightSum : 0,
+    //                 ];
+
+    //                 // Check if this cut is dispatched
+    //                 $dispatchedCuts = Dispatch::where('plan_id', $plan->id)
+    //                     ->where('cut_id', $cut->cut_id)
+    //                     ->where('type', $cut->cut_type)
+    //                     ->where('dispatch_option', 'dispatch')
+    //                     ->get();
+
+    //                 if ($dispatchedCuts->isNotEmpty() && !in_array($cut->cut_id . '-' . $cut->cut_type, $dispatchedCutIds)) {
+    //                     $totalDispatchedWt = $dispatchedCuts->sum('dispatched_wt');
+    //                     $totalDispatchedPackets = $dispatchedCuts->sum('packets');
+    //                     $dispatchedWeight += $totalDispatchedWt;
+    //                     $dispatchedPackets += $totalDispatchedPackets;
+    //                     $dispatchedCutIds[] = $cut->cut_id . '-' . $cut->cut_type;
+
+    //                     $weightContributions[] = [
+    //                         'type' => 'dispatched_cut',
+    //                         'cut_id' => $cut->cut_id,
+    //                         'cut_type' => $cut->cut_type,
+    //                         'dispatched_wt' => $totalDispatchedWt,
+    //                         'dispatched_packets' => $totalDispatchedPackets,
+    //                         'dispatch_count' => $dispatchedCuts->count(),
+    //                     ];
+    //                 } else {
+    //                     $isFullyDispatched = false;
+    //                 }
+    //             }
+
+    //             // Add dispatched coil weight to dispatched_weight
+    //             if ($coilDispatched) {
+    //                 $coilDispatch = Dispatch::where('plan_id', $plan->id)
+    //                     ->where('type', 'coil')
+    //                     ->where('dispatch_option', 'dispatch')
+    //                     ->first();
+    //                 $coilDispatchedWt = $coilDispatch->dispatched_wt ?? 0;
+    //                 $dispatchedWeight += $coilDispatchedWt;
+
+    //                 $weightContributions[] = [
+    //                     'type' => 'coil_dispatched_weight',
+    //                     'dispatched_wt' => $coilDispatchedWt,
+    //                 ];
+    //             }
+
+    //             // Calculate scrap weight
+    //             $scrapWeight = Scrap::where('plan_id', $plan->id)
+    //                 ->whereIn('process_type', ['ctl', 'crs'])
+    //                 ->sum(DB::raw('COALESCE(scrap_weight, 0)'));
+
+    //             // Calculate balance weight
+    //             $balanceWeight = max(0, $totalWeight - $dispatchedWeight - $scrapWeight);
+
+    //             // Determine status
+    //             $status = $plan->status === 'dispatched' ? 'Dispatched' :
+    //                 ($plan->status === 'production_completed' ? 'Production Completed' :
+    //                     ($plan->status === 'partially_dispatch' ? 'Partially Dispatched' : ''));
+
+    //             $crr_no = $dispatch->crr_no ?? $coil->crr_no ?? 'N/A';
+
+    //             // Log calculations
+    //             Log::debug('Dispatch cuts processed', [
+    //                 'plan_id' => $plan->id,
+    //                 'cuts_count' => $cutsCount,
+    //                 'total_weight' => $totalWeight,
+    //                 'dispatched_weight' => $dispatchedWeight,
+    //                 'scrap_weight' => $scrapWeight,
+    //                 'balance_weight' => $balanceWeight,
+    //                 'dispatched_packets' => $dispatchedPackets,
+    //                 'coil_balance' => $coilBalance,
+    //                 'coil_dispatched' => $coilDispatched,
+    //                 'plan_status' => $plan->status,
+    //                 'status' => $status,
+    //                 'crr_no' => $crr_no,
+    //                 'weight_contributions' => $weightContributions,
+    //             ]);
+
+    //             // Attach calculated fields
+    //             $dispatch->plan_id = $plan->id;
+    //             $dispatch->client_name = $plan->client->client_name ?? 'N/A';
+    //             $dispatch->dispatch_status = $status;
+    //             $dispatch->total_weight = $totalWeight;
+    //             $dispatch->dispatched_weight = $dispatchedWeight;
+    //             $dispatch->balance_weight = $balanceWeight;
+    //             $dispatch->coil_balance = $coilBalance;
+    //             $dispatch->dispatched_packets = $dispatchedPackets;
+    //             $dispatch->coil_dispatched = $coilDispatched;
+    //             $dispatch->crr_no = $crr_no;
+
+    //             return $dispatch;
+    //         });
+
+    //         return view('admin.dispatch.index', ['dispatches' => $dispatches]);
+    //     } catch (\Exception $e) {
+    //         Log::error('Error in DispatchController::index', [
+    //             'error' => $e->getMessage(),
+    //             'trace' => $e->getTraceAsString(),
+    //         ]);
+    //         return redirect()->back()->with('error', 'Failed to load dispatch records: ' . $e->getMessage());
+    //     }
+    // }
+
+
+
+    //from grok
     public function index()
     {
         try {
             // Fetch dispatch records with relationships, grouped by plan_id
             $dispatches = Dispatch::select('plan_id')
                 ->with([
-
-
                     'plan.client',
                     'plan.coil',
                     'plan.processes.crsCuts',
@@ -62,7 +512,7 @@ class DispatchController extends Controller
                 ->where('dispatch_option', 'dispatch')
                 ->groupBy('plan_id')
                 ->latest('plan_id')
-                ->paginate(10);
+                ->paginate(100);
 
             // Log the fetched dispatches for debugging
             Log::debug('Dispatches fetched', [
@@ -79,6 +529,7 @@ class DispatchController extends Controller
                 $dispatchedWeight = 0;
                 $balanceWeight = 0;
                 $dispatchedPackets = 0;
+                $totalPacketWeight = 0;
                 $isFullyDispatched = true;
                 $cutsCount = 0;
                 $coilBalance = 0;
@@ -146,6 +597,26 @@ class DispatchController extends Controller
                     } elseif ($cut->cut_type == 'ctl') {
                         // Include CTL cut weight
                         $prodWeight = $cut->prod_weight ?? 0;
+
+                        // Calculate total packet weight for CTL cuts
+                        $ctlCut = $plan->processes->flatMap->ctlCuts->where('ctl_cut_id', $cut->cut_id)->first();
+                        if ($ctlCut && $ctlCut->packingList) {
+                            $completePacketWt = $ctlCut->packingList->complete_packet_wt ?? 0;
+                            $partialPacketWt = $ctlCut->packingList->partial_packet_wt ?? 0;
+                            $completePacketCount = $ctlCut->packingList->complete_packet_count ?? 0;
+                            $partialPacketCount = $ctlCut->packingList->partial_packet_count ?? 0;
+                            $totalPacketWeight += ($completePacketCount * $completePacketWt) + ($partialPacketCount * $partialPacketWt);
+
+                            $weightContributions[] = [
+                                'type' => 'packet_weight',
+                                'cut_id' => $cut->cut_id,
+                                'complete_packet_wt' => $completePacketWt,
+                                'partial_packet_wt' => $partialPacketWt,
+                                'complete_packet_count' => $completePacketCount,
+                                'partial_packet_count' => $partialPacketCount,
+                                'total_packet_wt' => ($completePacketCount * $completePacketWt) + ($partialPacketCount * $partialPacketWt),
+                            ];
+                        }
                     }
 
                     $totalWeight += $prodWeight;
@@ -201,32 +672,38 @@ class DispatchController extends Controller
                     ];
                 }
 
+                // Calculate scrap weight
+                $scrapWeight = Scrap::where('plan_id', $plan->id)
+                    ->whereIn('process_type', ['ctl', 'crs'])
+                    ->sum(DB::raw('COALESCE(scrap_weight, 0)'));
+
                 // Calculate balance weight
-                $balanceWeight = $totalWeight - $dispatchedWeight;
+                $balanceWeight = max(0, $totalWeight - $dispatchedWeight - $scrapWeight);
 
                 // Determine status
                 $status = $plan->status === 'dispatched' ? 'Dispatched' :
                     ($plan->status === 'production_completed' ? 'Production Completed' :
-                        ($plan->status === 'Dispatched' ? 'Partially Dispatched' : ''));
+                        ($plan->status === 'partially_dispatch' ? 'Partially Dispatched' : ''));
 
-                $crr_no = $dispatch->crr_no ?? $dispatch->plan->coil->crr_no ?? 'N/A';
+                $crr_no = $dispatch->crr_no ?? $coil->crr_no ?? 'N/A';
+
                 // Log calculations
                 Log::debug('Dispatch cuts processed', [
                     'plan_id' => $plan->id,
                     'cuts_count' => $cutsCount,
                     'total_weight' => $totalWeight,
                     'dispatched_weight' => $dispatchedWeight,
+                    'scrap_weight' => $scrapWeight,
                     'balance_weight' => $balanceWeight,
                     'dispatched_packets' => $dispatchedPackets,
+                    'total_packet_weight' => $totalPacketWeight,
                     'coil_balance' => $coilBalance,
                     'coil_dispatched' => $coilDispatched,
                     'plan_status' => $plan->status,
-                    'status' => $plan->status,
-                    'crr_no' => $plan->crr_no,
+                    'status' => $status,
+                    'crr_no' => $crr_no,
                     'weight_contributions' => $weightContributions,
                 ]);
-
-                $dispatch->crr_no = $crr_no;
 
                 // Attach calculated fields
                 $dispatch->plan_id = $plan->id;
@@ -234,11 +711,12 @@ class DispatchController extends Controller
                 $dispatch->dispatch_status = $status;
                 $dispatch->total_weight = $totalWeight;
                 $dispatch->dispatched_weight = $dispatchedWeight;
-                $balanceWeight = $balanceWeight < 0 ? 0 : $balanceWeight;
                 $dispatch->balance_weight = $balanceWeight;
                 $dispatch->coil_balance = $coilBalance;
                 $dispatch->dispatched_packets = $dispatchedPackets;
                 $dispatch->coil_dispatched = $coilDispatched;
+                $dispatch->crr_no = $crr_no;
+                $dispatch->total_packet_weight = $totalPacketWeight;
 
                 return $dispatch;
             });
@@ -842,1036 +1320,483 @@ class DispatchController extends Controller
 
 
 
-    //my code , but storing the proper dis weight
-
-//         public function store(Request $request, $planId)
-// {
-//     try {
-//         // Validate request
-//         $validated = $request->validate([
-//             'plan_id' => 'required|exists:plans,id',
-//             'coil_id' => 'required|exists:coils,coil_id',
-//             'inward_id' => 'required|exists:inwards,inward_id',
-//             'crr_no' => 'required|string|min:1|max:255|not_in:N/A',
-//             'total_prod_weight' => 'required|numeric|gt:0',
-//             'rem_coil_wt' => 'required|numeric|gte:0',
-//             'coil_dispatch_option' => 'required_if:rem_coil_wt,>,0|in:dispatch,scrap,keep_balance',
-//             'selected_cuts' => 'nullable|array',
-//             'selected_cuts.*' => 'required|array',
-//             'selected_cuts.*.cut_id' => 'required|integer|gt:0',
-//             'selected_cuts.*.process_id' => 'required|integer|gt:0',
-//             'selected_cuts.*.process_type' => 'required|in:crs,ctl',
-//             'cut_balance_options' => 'required_if:selected_cuts,!=,null|array',
-//             'cut_balance_options.*.*' => 'required|in:dispatch,scrap,keep_balance',
-//             'gross_weights' => 'required_if:selected_cuts,!=,null|array',
-//             'gross_weights.*.*' => 'required|numeric|gt:0',
-//             'cut_remarks' => 'required_if:selected_cuts,!=,null|array',
-//             'cut_remarks.*.*' => 'nullable|string|max:1000',
-//             'complete_packet_qty' => 'required_if:selected_cuts.*.process_type,ctl|array',
-//             'complete_packet_qty.*.*' => 'nullable|integer|min:0',
-//             'partial_packet_qty' => 'required_if:selected_cuts.*.process_type,ctl|array',
-//             'partial_packet_qty.*.*' => 'nullable|integer|min:0',
-//             'vehicle_no' => 'required|string|min:1|max:255',
-//             'driver_name' => 'required|string|min:1|max:255',
-//             'driver_mobile' => 'required|string|regex:/^\d{10}$/',
-//             'transport_date' => 'required|date',
-//             'destination' => 'required|string|min:1|max:500',
-//             'location' => 'nullable|string|max:255',
-//             'remark' => 'nullable|string|max:1000',
-//             '*' => [
-//                 function ($attribute, $value, $fail) use ($request) {
-//                     if (empty($request->selected_cuts) && $request->rem_coil_wt == 0) {
-//                         $fail('At least one cut or coil balance must be dispatched.');
-//                     }
-//                 },
-//             ],
-//         ]);
-
-//             // Custom validation for CTL cut remarks and packet quantities
-//         if (!empty($request->selected_cuts)) {
-//             foreach ($request->selected_cuts as $index => $cut) {
-//                 $processId = $cut['process_id'];
-//                 $cutId = $cut['cut_id'];
-//                 $processType = $cut['process_type'];
-//                 $remark = $request->cut_remarks[$processId][$cutId] ?? '';
-
-//                     if ($processType === 'ctl') {
-//                     if (trim($remark) === '') {
-//                         return response()->json([
-//                             'success' => false,
-//                             'message' => "Remark is required for CTL cut ID {$cutId} in process {$processId}",
-//                         ], 422);
-//                     }
-
-//                         $packingList = CtlPackingList::where('plan_id', $planId)
-//                         ->where('cut_id', $cutId)
-//                         ->first();
-
-//                         if (!$packingList) {
-//                         return response()->json([
-//                             'success' => false,
-//                             'message' => "No packing list found for CTL cut ID {$cutId}",
-//                         ], 422);
-//                     }
-
-//                         $completeQty = $request->complete_packet_qty[$processId][$cutId] ?? 0;
-//                     $partialQty = $request->partial_packet_qty[$processId][$cutId] ?? 0;
-//                     $remainingComplete = $packingList->complete_packet_count ?? 0;
-//                     $remainingPartial = $packingList->partial_packet_count ?? 0;
-
-//                         if ($completeQty > $remainingComplete) {
-//                         return response()->json([
-//                             'success' => false,
-//                             'message' => "Complete packet quantity ({$completeQty}) exceeds remaining complete packets ({$remainingComplete}) for CTL cut ID {$cutId}",
-//                         ], 422);
-//                     }
-
-//                         if ($partialQty > $remainingPartial) {
-//                         return response()->json([
-//                             'success' => false,
-//                             'message' => "Partial packet quantity ({$partialQty}) exceeds remaining partial packets ({$remainingPartial}) for CTL cut ID {$cutId}",
-//                         ], 422);
-//                     }
-
-//                         if ($completeQty === 0 && $partialQty === 0 && ($request->cut_balance_options[$processId][$cutId] ?? 'dispatch') !== 'scrap') {
-//                         return response()->json([
-//                             'success' => false,
-//                             'message' => "At least one packet must be dispatched or balance must be scrapped for CTL cut ID {$cutId}",
-//                         ], 422);
-//                     }
-//                 }
-//             }
-//         }
-
-//             DB::beginTransaction();
-
-//             $plan = Plan::findOrFail($planId);
-//         $grossWeights = $validated['gross_weights'] ?? [];
-//         $cutRemarks = $validated['cut_remarks'] ?? [];
-//         $completePacketQtys = $request->complete_packet_qty ?? [];
-//         $partialPacketQtys = $request->partial_packet_qty ?? [];
-
-//             // Handle coil dispatch
-//         if ($validated['rem_coil_wt'] > 0) {
-//             if ($validated['coil_dispatch_option'] === 'dispatch') {
-//                 Dispatch::create([
-//                     'plan_id' => $validated['plan_id'],
-//                     'coil_id' => $validated['coil_id'],
-//                     'user_id' => auth()->id(),
-//                     'type' => 'coil',
-//                     'cut_id' => $validated['coil_id'],
-//                     'dispatch_option' => 'dispatch',
-//                     'gross_weight' => $validated['rem_coil_wt'],
-//                     'dispatched_wt' => $validated['rem_coil_wt'],
-//                     'vehicle_no' => $validated['vehicle_no'],
-//                     'driver_name' => $validated['driver_name'],
-//                     'driver_mobile' => $validated['driver_mobile'],
-//                     'transport_date' => $validated['transport_date'],
-//                     'destination' => $validated['destination'],
-//                     'location' => $validated['location'],
-//                     'remark' => $validated['remark'],
-//                     'cut_remark' => '',
-//                 ]);
-//                 Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => 0]);
-//             } elseif ($validated['coil_dispatch_option'] === 'scrap') {
-//                 Scrap::create([
-//                     'plan_id' => $validated['plan_id'],
-//                     'process_id' => null,
-//                     'process_type' => 'coil',
-//                     'cut_id' => $validated['coil_id'],
-//                     'scrap_weight' => $validated['rem_coil_wt'],
-//                 ]);
-//                 Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => 0]);
-//             } elseif ($validated['coil_dispatch_option'] === 'keep_balance') {
-//                 Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => $validated['rem_coil_wt']]);
-//             }
-//         }
-
-//             // Handle selected cuts if provided
-//         if (!empty($validated['selected_cuts'])) {
-//             foreach ($validated['selected_cuts'] as $cut) {
-//                 $cutId = $cut['cut_id'];
-//                 $processId = $cut['process_id'];
-//                 $processType = $cut['process_type'];
-//                 $grossWeight = $grossWeights[$processId][$cutId] ?? null;
-//                 $cutRemark = trim($cutRemarks[$processId][$cutId] ?? '');
-//                 $balanceOption = $validated['cut_balance_options'][$processId][$cutId] ?? 'dispatch';
-
-//                     if (!$grossWeight) {
-//                     throw new \Exception("Gross weight missing for cut {$cutId}");
-//                 }
-
-//                     // Load cut model
-//                 $cutModel = $processType === 'crs'
-//                     ? PlanCrsCut::where('crs_cut_id', $cutId)->first()
-//                     : PlanCtlCut::where('ctl_cut_id', $cutId)->first();
-
-//                     if (!$cutModel) {
-//                     throw new \Exception("Cut ID {$cutId} not found");
-//                 }
-
-//                     // Load UnderProductionCut
-//                 $underProduction = UnderProductionCut::where('plan_id', $plan->id)
-//                     ->where('process_id', $processId)
-//                     ->where('cut_id', $cutId)
-//                     ->where('cut_type', $processType)
-//                     ->where('dispatch_status', 'Pending')
-//                     ->first();
-
-//                     if (!$underProduction) {
-//                     throw new \Exception("No pending UnderProductionCut found for cut ID {$cutId} in process {$processId}");
-//                 }
-
-//                     // Get prod_weight and balance_weight
-//                 $prodWeight = $underProduction->prod_weight ?? 0;
-//                 $balanceWeight = $processType === 'crs' ? ($cutModel->crs_bal_weight ?? 0) : ($cutModel->ctl_bal_weight ?? 0);
-
-//                     if ($prodWeight <= 0) {
-//                     throw new \Exception("Production weight is zero or invalid for cut ID {$cutId}");
-//                 }
-
-//                     // Validate gross_weight for CRS cuts
-//                 if ($processType === 'crs' && $grossWeight > ($prodWeight + $balanceWeight)) {
-//                     throw new \Exception("Gross weight ({$grossWeight}) exceeds available weight (" . ($prodWeight + $balanceWeight) . ") for cut ID {$cutId}");
-//                 }
-
-//                     // Check if CRS cut has dependent CTL cuts
-//                 $hasDependentCtl = $processType === 'crs'
-//                     ? PlanCtlCut::where('crs_id', $cutId)->exists()
-//                     : false;
-
-//                     // Update cut table with balance weight and declare_status for CRS
-//                 if ($processType === 'crs') {
-//                     PlanCrsCut::where('crs_cut_id', $cutId)->update([
-//                         'crs_bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
-//                         'declare_status' => $balanceOption,
-//                     ]);
-//                 }
-
-//                     if ($processType === 'ctl') {
-//                     // Handle packet-wise dispatching
-//                     $completeQty = $completePacketQtys[$processId][$cutId] ?? 0;
-//                     $partialQty = $partialPacketQtys[$processId][$cutId] ?? 0;
-//                     $packingList = CtlPackingList::where('plan_id', $planId)
-//                         ->where('cut_id', $cutId)
-//                         ->first();
-
-//                         if (!$packingList) {
-//                         throw new \Exception("No packing list found for CTL cut ID {$cutId}");
-//                     }
-
-//                         // Use complete_packet_wt and partial_packet_wt directly as per-packet weights
-//                     $completeWtPerPacket = $packingList->complete_packet_wt ?? 0;
-//                     $partialWtPerPacket = $packingList->partial_packet_wt ?? 0;
-
-//                         $dispatchedWeight = 0;
-//                     $dispatchedPackets = 0;
-
-//                         // Calculate dispatched weight based on the provided packet type
-//                     if ($completeQty > 0) {
-//                         $dispatchedWeight = $completeQty * $completeWtPerPacket;
-//                         $dispatchedPackets = $completeQty;
-//                     } elseif ($partialQty > 0) {
-//                         $dispatchedWeight = $partialQty * $partialWtPerPacket;
-//                         $dispatchedPackets = $partialQty;
-//                     }
-
-//                         // Update remaining packet counts
-//                     $remainingComplete = $packingList->complete_packet_count - $completeQty;
-//                     $remainingPartial = $packingList->partial_packet_count - $partialQty;
-//                     $newBalWeight = $underProduction->bal_weight - $dispatchedWeight;
-
-//                         // Determine declare_status and dispatch_status
-//                     $declareStatus = ($remainingComplete == 0 && $remainingPartial == 0 && $newBalWeight <= 0 && $balanceOption === 'dispatch')
-//                         ? 'dispatch'
-//                         : 'partially_dispatch';
-
-//                         if ($balanceOption === 'scrap' && $newBalWeight > 0) {
-//                         $declareStatus = 'scrap';
-//                     } elseif ($balanceOption === 'keep_balance' && ($remainingComplete > 0 || $remainingPartial > 0 || $newBalWeight > 0)) {
-//                         $declareStatus = 'keep_balance';
-//                     }
-
-//                         // Update plan_ctl_cuts with declare_status
-//                     PlanCtlCut::where('ctl_cut_id', $cutId)->update([
-//                         'ctl_bal_weight' => $balanceOption === 'keep_balance' ? $newBalWeight : 0,
-//                         'declare_status' => $declareStatus,
-//                     ]);
-
-//                         if ($dispatchedPackets > 0) {
-//                         // Create Dispatch record
-//                         $dispatch = Dispatch::create([
-//                             'plan_id' => $validated['plan_id'],
-//                             'coil_id' => $validated['coil_id'],
-//                             'user_id' => auth()->id(),
-//                             'type' => $processType,
-//                             'process_id' => $processId,
-//                             'cut_id' => $cutId,
-//                             'dispatch_option' => 'dispatch',
-//                             'gross_weight' => $grossWeight,
-//                             'dispatched_wt' => $dispatchedWeight,
-//                             'packets' => $dispatchedPackets,
-//                             'ctl_bal_weight' => $balanceOption === 'dispatch' && $newBalWeight > 0 ? $newBalWeight : null,
-//                             'cut_remark' => $cutRemark ?: null,
-//                             'vehicle_no' => $validated['vehicle_no'],
-//                             'driver_name' => $validated['driver_name'],
-//                             'driver_mobile' => $validated['driver_mobile'],
-//                             'transport_date' => $validated['transport_date'],
-//                             'destination' => $validated['destination'],
-//                             'location' => $validated['location'],
-//                             'remark' => $validated['remark'],
-//                         ]);
-
-//                             // Update ctl_packing_list
-//                         $packingList->update([
-//                             'complete_packet_count' => $remainingComplete,
-//                             'partial_packet_count' => $remainingPartial,
-//                             'complete_packet_wt' => $completeWtPerPacket,
-//                             'partial_packet_wt' => $partialWtPerPacket,
-//                         ]);
-
-//                             // Update under_production_cuts
-//                         $dispatchStatus = ($remainingComplete == 0 && $remainingPartial == 0 && $newBalWeight <= 0 && $balanceOption === 'dispatch')
-//                             ? 'dispatched'
-//                             : 'Pending';
-
-//                             $underProduction->update([
-//                             'bal_weight' => max(0, $newBalWeight),
-//                             'dispatch_status' => $dispatchStatus,
-//                         ]);
-
-//                             Log::info("Dispatch created for CTL cut ID {$cutId}, process ID {$processId}", [
-//                             'complete_packets' => $completeQty,
-//                             'partial_packets' => $partialQty,
-//                             'dispatched_weight' => $dispatchedWeight,
-//                             'gross_weight' => $grossWeight,
-//                             'balance_weight' => $newBalWeight,
-//                             'balance_option' => $balanceOption,
-//                             'dispatch_id' => $dispatch->id,
-//                             'cut_remark' => $cutRemark,
-//                             'declare_status' => $declareStatus,
-//                         ]);
-//                     }
-
-//                         // Handle balance weight for CTL cuts
-//                     if ($newBalWeight > 0 && $balanceOption === 'scrap') {
-//                         Scrap::create([
-//                             'plan_id' => $validated['plan_id'],
-//                             'process_id' => $processId,
-//                             'process_type' => $processType,
-//                             'cut_id' => $cutId,
-//                             'scrap_weight' => $newBalWeight,
-//                         ]);
-
-//                             $underProduction->update(['dispatch_status' => 'scraped']);
-
-//                             Log::info("Scrap created for CTL cut ID {$cutId}, process ID {$processId}", [
-//                             'scrap_weight' => $newBalWeight,
-//                         ]);
-//                     } elseif ($balanceOption === 'dispatch' && $newBalWeight > 0 && $dispatchedPackets == 0) {
-//                         $dispatch = Dispatch::create([
-//                             'plan_id' => $validated['plan_id'],
-//                             'coil_id' => $validated['coil_id'],
-//                             'user_id' => auth()->id(),
-//                             'type' => $processType,
-//                             'process_id' => $processId,
-//                             'cut_id' => $cutId,
-//                             'dispatch_option' => 'dispatch',
-//                             'gross_weight' => $newBalWeight,
-//                             'dispatched_wt' => $newBalWeight,
-//                             'packets' => 0,
-//                             'ctl_bal_weight' => $newBalWeight,
-//                             'cut_remark' => $cutRemark ?: null,
-//                             'vehicle_no' => $validated['vehicle_no'],
-//                             'driver_name' => $validated['driver_name'],
-//                             'driver_mobile' => $validated['driver_mobile'],
-//                             'transport_date' => $validated['transport_date'],
-//                             'destination' => $validated['destination'],
-//                             'location' => $validated['location'],
-//                             'remark' => $validated['remark'],
-//                         ]);
-
-//                             // Only mark as dispatched if no packets remain and balance is fully dispatched
-//                         $dispatchStatus = ($remainingComplete == 0 && $remainingPartial == 0) ? 'dispatched' : 'Pending';
-//                         $underProduction->update(['dispatch_status' => $dispatchStatus]);
-//                     } elseif ($balanceOption === 'keep_balance' && ($remainingComplete > 0 || $remainingPartial > 0 || $newBalWeight > 0)) {
-//                         $underProduction->update(['dispatch_status' => 'Pending']);
-//                     }
-//                 } elseif ($processType === 'crs') {
-//                     if ($hasDependentCtl) {
-//                         if ($balanceOption === 'dispatch') {
-//                             $dispatch = Dispatch::create([
-//                                 'plan_id' => $validated['plan_id'],
-//                                 'coil_id' => $validated['coil_id'],
-//                                 'user_id' => auth()->id(),
-//                                 'type' => $processType,
-//                                 'process_id' => $processId,
-//                                 'cut_id' => $cutId,
-//                                 'dispatch_option' => 'dispatch',
-//                                 'gross_weight' => $grossWeight,
-//                                 'dispatched_wt' => $dispatch_wt, // Use grossWeight from form input
-//                                 'crs_bal_weight' => $balanceWeight,
-//                                 'cut_remark' => $cutRemark ?: null,
-//                                 'vehicle_no' => $validated['vehicle_no'],
-//                                 'driver_name' => $validated['driver_name'],
-//                                 'driver_mobile' => $validated['driver_mobile'],
-//                                 'transport_date' => $validated['transport_date'],
-//                                 'destination' => $validated['destination'],
-//                                 'location' => $validated['location'],
-//                                 'remark' => $validated['remark'],
-//                             ]);
-
-//                                 $underProduction->update(['dispatch_status' => 'dispatched']);
-
-//                                 Log::info("Dispatch created for CRS cut ID {$cutId} with dependent CTL, process ID {$processId}", [
-//                                 'prod_weight' => $prodWeight,
-//                                 'balance_weight' => $balanceWeight,
-//                                 'gross_weight' => $grossWeight,
-//                                 'dispatched_wt' => $grossWeight,
-//                                 'balance_option' => $balanceOption,
-//                                 'dispatch_id' => $dispatch->id,
-//                                 'cut_remark' => $cutRemark,
-//                             ]);
-//                         } elseif ($balanceOption === 'scrap') {
-//                             Scrap::create([
-//                                 'plan_id' => $validated['plan_id'],
-//                                 'process_id' => $processId,
-//                                 'process_type' => $processType,
-//                                 'cut_id' => $cutId,
-//                                 'scrap_weight' => $balanceWeight,
-//                             ]);
-
-//                                 $underProduction->update(['dispatch_status' => 'scraped']);
-
-//                                 Log::info("Scrap created for CRS cut ID {$cutId} with dependent CTL, process ID {$processId}", [
-//                                 'scrap_weight' => $balanceWeight,
-//                             ]);
-//                         } elseif ($balanceOption === 'keep_balance') {
-//                             $underProduction->update(['dispatch_status' => 'Pending']);
-//                         }
-//                     } else {
-//                         // Independent CRS cut
-//                         $dispatch = Dispatch::create([
-//                             'plan_id' => $validated['plan_id'],
-//                             'coil_id' => $validated['coil_id'],
-//                             'user_id' => auth()->id(),
-//                             'type' => $processType,
-//                             'process_id' => $processId,
-//                             'cut_id' => $cutId,
-//                             'dispatch_option' => 'dispatch',
-//                             'gross_weight' => $grossWeight,
-//                             'dispatched_wt' => $grossWeight, // Use grossWeight from form input
-//                             'crs_bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
-//                             'cut_remark' => $cutRemark ?: null,
-//                             'vehicle_no' => $validated['vehicle_no'],
-//                             'driver_name' => $validated['driver_name'],
-//                             'driver_mobile' => $validated['driver_mobile'],
-//                             'transport_date' => $validated['transport_date'],
-//                             'destination' => $validated['destination'],
-//                             'location' => $validated['location'],
-//                             'remark' => $validated['remark'],
-//                         ]);
-
-//                             // Update dispatch_status based on balance option
-//                         $dispatchStatus = ($balanceWeight > 0 && $balanceOption === 'keep_balance') ? 'partially_dispatch' : 'dispatched';
-//                         $underProduction->update([
-//                             'bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
-//                             'dispatch_status' => $dispatchStatus,
-//                         ]);
-
-//                             Log::info("Dispatch created for CRS cut ID {$cutId} without dependent CTL, process ID {$processId}", [
-//                             'prod_weight' => $prodWeight,
-//                             'balance_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
-//                             'gross_weight' => $grossWeight,
-//                             'dispatched_wt' => $grossWeight,
-//                             'balance_option' => $balanceOption,
-//                             'dispatch_id' => $dispatch->id,
-//                             'cut_remark' => $cutRemark,
-//                             'dispatch_status' => $dispatchStatus,
-//                         ]);
-
-//                             if ($balanceWeight > 0 && $balanceOption === 'scrap') {
-//                             Scrap::create([
-//                                 'plan_id' => $validated['plan_id'],
-//                                 'process_id' => $processId,
-//                                 'process_type' => $processType,
-//                                 'cut_id' => $cutId,
-//                                 'scrap_weight' => $balanceWeight,
-//                             ]);
-
-//                                 $underProduction->update(['dispatch_status' => 'scraped']);
-
-//                                 Log::info("Scrap created for CRS cut ID {$cutId} without dependent CTL, process ID {$processId}", [
-//                                 'scrap_weight' => $balanceWeight,
-//                             ]);
-//                         }
-//                     }
-//                 }
-//             }
-//         }
-
-//             // Update plan status
-//         $pendingCuts = UnderProductionCut::where('plan_id', $plan->id)
-//             ->where('dispatch_status', 'Pending')
-//             ->exists();
-//         // Additional check for CTL cuts with remaining packets
-//         $hasRemainingPackets = false;
-//         if (!empty($validated['selected_cuts'])) {
-//             foreach ($validated['selected_cuts'] as $cut) {
-//                 if ($cut['process_type'] === 'ctl') {
-//                     $cutId = $cut['cut_id'];
-//                     $packingList = CtlPackingList::where('plan_id', $planId)
-//                         ->where('cut_id', $cutId)
-//                         ->first();
-//                     if ($packingList && ($packingList->complete_packet_count > 0 || $packingList->partial_packet_count > 0)) {
-//                         $hasRemainingPackets = true;
-//                         break;
-//                     }
-//                 }
-//             }
-//         }
-//         $plan->status = ($pendingCuts || $hasRemainingPackets)
-//             ? 'partially_dispatch'
-//             : 'dispatched';
-//         $plan->save();
-
-//             DB::commit();
-
-//             return response()->json([
-//             'success' => true,
-//             'message' => 'Dispatch processed successfully.',
-//             'redirect_url' => route('dispatches.index'),
-//         ]);
-//     } catch (\Exception $e) {
-//         DB::rollBack();
-//         Log::error('Dispatch error: ' . $e->getMessage(), [
-//             'plan_id' => $planId,
-//             'trace' => $e->getTraceAsString(),
-//         ]);
-//         return response()->json([
-//             'success' => false,
-//             'message' => 'Failed to process dispatch: ' . $e->getMessage(),
-//         ], 500);
-//     }
-
-
-// }
-
-//  public function store(Request $request, $planId)
-//     {
-//         try {
-//             // Validate request
-//             $validated = $request->validate([
-//                 'plan_id' => 'required|exists:plans,id',
-//                 'coil_id' => 'required|exists:coils,coil_id',
-//                 'inward_id' => 'required|exists:inwards,inward_id',
-//                 'crr_no' => 'required|string|min:1|max:255|not_in:N/A',
-//                 'total_prod_weight' => 'required|numeric|gt:0',
-//                 'rem_coil_wt' => 'required|numeric|gte:0',
-//                 'coil_dispatch_option' => 'required_if:rem_coil_wt,>,0|in:dispatch,scrap,keep_balance',
-//                 'selected_cuts' => 'nullable|array',
-//                 'selected_cuts.*' => 'required|array',
-//                 'selected_cuts.*.cut_id' => 'required|integer|gt:0',
-//                 'selected_cuts.*.process_id' => 'required|integer|gt:0',
-//                 'selected_cuts.*.process_type' => 'required|in:crs,ctl',
-//                 'cut_balance_options' => 'required_if:selected_cuts,!=,null|array',
-//                 'cut_balance_options.*.*' => 'required|in:dispatch,scrap,keep_balance',
-//                 'gross_weights' => 'required_if:selected_cuts,!=,null|array',
-//                 'gross_weights.*.*' => 'required|numeric|gt:0',
-//                 'cut_remarks' => 'required_if:selected_cuts,!=,null|array',
-//                 'cut_remarks.*.*' => 'nullable|string|max:1000',
-//                 'complete_packet_qty' => 'required_if:selected_cuts.*.process_type,ctl|array',
-//                 'complete_packet_qty.*.*' => 'nullable|integer|min:0',
-//                 'partial_packet_qty' => 'required_if:selected_cuts.*.process_type,ctl|array',
-//                 'partial_packet_qty.*.*' => 'nullable|integer|min:0',
-//                 'vehicle_no' => 'required|string|min:1|max:255',
-//                 'driver_name' => 'required|string|min:1|max:255',
-//                 'driver_mobile' => 'required|string|regex:/^\d{10}$/',
-//                 'transport_date' => 'required|date',
-//                 'destination' => 'required|string|min:1|max:500',
-//                 'location' => 'nullable|string|max:255',
-//                 'remark' => 'nullable|string|max:1000',
-//                 '*' => [
-//                     function ($attribute, $value, $fail) use ($request) {
-//                         if (empty($request->selected_cuts) && $request->rem_coil_wt == 0) {
-//                             $fail('At least one cut or coil balance must be dispatched.');
-//                         }
-//                     },
-//                 ],
-//             ]);
-
-//             // Custom validation for CTL cut remarks and packet quantities
-//             if (!empty($request->selected_cuts)) {
-//                 foreach ($request->selected_cuts as $index => $cut) {
-//                     $processId = $cut['process_id'];
-//                     $cutId = $cut['cut_id'];
-//                     $processType = $cut['process_type'];
-//                     $remark = $request->cut_remarks[$processId][$cutId] ?? '';
-
-//                     if ($processType === 'ctl') {
-//                         if (trim($remark) === '') {
-//                             return response()->json([
-//                                 'success' => false,
-//                                 'message' => "Remark is required for CTL cut ID {$cutId} in process {$processId}",
-//                             ], 422);
-//                         }
-
-//                         $packingList = CtlPackingList::where('plan_id', $planId)
-//                             ->where('cut_id', $cutId)
-//                             ->first();
-
-//                         if (!$packingList) {
-//                             return response()->json([
-//                                 'success' => false,
-//                                 'message' => "No packing list found for CTL cut ID {$cutId}",
-//                             ], 422);
-//                         }
-
-//                         $completeQty = $request->complete_packet_qty[$processId][$cutId] ?? 0;
-//                         $partialQty = $request->partial_packet_qty[$processId][$cutId] ?? 0;
-//                         $remainingComplete = $packingList->complete_packet_count ?? 0;
-//                         $remainingPartial = $packingList->partial_packet_count ?? 0;
-
-//                         if ($completeQty > $remainingComplete) {
-//                             return response()->json([
-//                                 'success' => false,
-//                                 'message' => "Complete packet quantity ({$completeQty}) exceeds remaining complete packets ({$remainingComplete}) for CTL cut ID {$cutId}",
-//                             ], 422);
-//                         }
-
-//                         if ($partialQty > $remainingPartial) {
-//                             return response()->json([
-//                                 'success' => false,
-//                                 'message' => "Partial packet quantity ({$partialQty}) exceeds remaining partial packets ({$remainingPartial}) for CTL cut ID {$cutId}",
-//                             ], 422);
-//                         }
-
-//                         if ($completeQty === 0 && $partialQty === 0 && ($request->cut_balance_options[$processId][$cutId] ?? 'dispatch') !== 'scrap') {
-//                             return response()->json([
-//                                 'success' => false,
-//                                 'message' => "At least one packet must be dispatched or balance must be scrapped for CTL cut ID {$cutId}",
-//                             ], 422);
-//                         }
-//                     }
-//                 }
-//             }
-
-//             DB::beginTransaction();
-
-//             $plan = Plan::findOrFail($planId);
-//             $grossWeights = $validated['gross_weights'] ?? [];
-//             $cutRemarks = $validated['cut_remarks'] ?? [];
-//             $completePacketQtys = $request->complete_packet_qty ?? [];
-//             $partialPacketQtys = $request->partial_packet_qty ?? [];
-
-//             // Handle coil dispatch
-//             if ($validated['rem_coil_wt'] > 0) {
-//                 if ($validated['coil_dispatch_option'] === 'dispatch') {
-//                     Dispatch::create([
-//                         'plan_id' => $validated['plan_id'],
-//                         'coil_id' => $validated['coil_id'],
-//                         'user_id' => auth()->id(),
-//                         'type' => 'coil',
-//                         'cut_id' => $validated['coil_id'],
-//                         'dispatch_option' => 'dispatch',
-//                         'gross_weight' => $validated['rem_coil_wt'],
-//                         'dispatched_wt' => $validated['rem_coil_wt'],
-//                         'vehicle_no' => $validated['vehicle_no'],
-//                         'driver_name' => $validated['driver_name'],
-//                         'driver_mobile' => $validated['driver_mobile'],
-//                         'transport_date' => $validated['transport_date'],
-//                         'destination' => $validated['destination'],
-//                         'location' => $validated['location'],
-//                         'remark' => $validated['remark'],
-//                         'cut_remark' => '',
-//                     ]);
-//                     Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => 0]);
-//                 } elseif ($validated['coil_dispatch_option'] === 'scrap') {
-//                     Scrap::create([
-//                         'plan_id' => $validated['plan_id'],
-//                         'process_id' => null,
-//                         'process_type' => 'coil',
-//                         'cut_id' => $validated['coil_id'],
-//                         'scrap_weight' => $validated['rem_coil_wt'],
-//                     ]);
-//                     Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => 0]);
-//                 } elseif ($validated['coil_dispatch_option'] === 'keep_balance') {
-//                     Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => $validated['rem_coil_wt']]);
-//                 }
-//             }
-
-//             // Handle selected cuts if provided
-//             if (!empty($validated['selected_cuts'])) {
-//                 foreach ($validated['selected_cuts'] as $cut) {
-//                     $cutId = $cut['cut_id'];
-//                     $processId = $cut['process_id'];
-//                     $processType = $cut['process_type'];
-//                     $grossWeight = $grossWeights[$processId][$cutId] ?? null;
-//                     $cutRemark = trim($cutRemarks[$processId][$cutId] ?? '');
-//                     $balanceOption = $validated['cut_balance_options'][$processId][$cutId] ?? 'dispatch';
-
-//                     if (!$grossWeight) {
-//                         throw new \Exception("Gross weight missing for cut {$cutId}");
-//                     }
-
-//                     // Load cut model
-//                     $cutModel = $processType === 'crs'
-//                         ? PlanCrsCut::where('crs_cut_id', $cutId)->first()
-//                         : PlanCtlCut::where('ctl_cut_id', $cutId)->first();
-
-//                     if (!$cutModel) {
-//                         throw new \Exception("Cut ID {$cutId} not found");
-//                     }
-
-//                     // Load UnderProductionCut
-//                     $underProduction = UnderProductionCut::where('plan_id', $plan->id)
-//                         ->where('process_id', $processId)
-//                         ->where('cut_id', $cutId)
-//                         ->where('cut_type', $processType)
-//                         ->where('dispatch_status', 'Pending')
-//                         ->first();
-
-//                     if (!$underProduction) {
-//                         throw new \Exception("No pending UnderProductionCut found for cut ID {$cutId} in process {$processId}");
-//                     }
-
-//                     // Get prod_weight and balance_weight
-//                     $prodWeight = $underProduction->prod_weight ?? 0;
-//                     $balanceWeight = $processType === 'crs' ? ($cutModel->crs_bal_weight ?? 0) : ($cutModel->ctl_bal_weight ?? 0);
-
-//                     if ($prodWeight <= 0) {
-//                         throw new \Exception("Production weight is zero or invalid for cut ID {$cutId}");
-//                     }
-
-//                     // Validate gross_weight for CRS cuts
-//                     if ($processType === 'crs' && $grossWeight > ($prodWeight + $balanceWeight)) {
-//                         throw new \Exception("Gross weight ({$grossWeight}) exceeds available weight (" . ($prodWeight + $balanceWeight) . ") for cut ID {$cutId}");
-//                     }
-
-//                     // Check if CRS cut has dependent CTL cuts
-//                     $hasDependentCtl = $processType === 'crs'
-//                         ? PlanCtlCut::where('crs_id', $cutId)->exists()
-//                         : false;
-
-//                     // Update cut table with balance weight and declare_status for CRS
-//                     if ($processType === 'crs') {
-//                         PlanCrsCut::where('crs_cut_id', $cutId)->update([
-//                             'crs_bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
-//                             'declare_status' => $balanceOption,
-//                         ]);
-//                     }
-
-//                     if ($processType === 'ctl') {
-//                         // Handle packet-wise dispatching
-//                         $completeQty = $completePacketQtys[$processId][$cutId] ?? 0;
-//                         $partialQty = $partialPacketQtys[$processId][$cutId] ?? 0;
-//                         $packingList = CtlPackingList::where('plan_id', $planId)
-//                             ->where('cut_id', $cutId)
-//                             ->first();
-
-//                         if (!$packingList) {
-//                             throw new \Exception("No packing list found for CTL cut ID {$cutId}");
-//                         }
-
-//                         // Use complete_packet_wt and partial_packet_wt directly as per-packet weights
-//                         $completeWtPerPacket = $packingList->complete_packet_wt ?? 0;
-//                         $partialWtPerPacket = $packingList->partial_packet_wt ?? 0;
-
-//                         $dispatchedWeight = 0;
-//                         $dispatchedPackets = 0;
-
-//                         // Calculate dispatched weight based on the provided packet type
-//                         if ($completeQty > 0) {
-//                             $dispatchedWeight = $completeQty * $completeWtPerPacket;
-//                             $dispatchedPackets = $completeQty;
-//                         } elseif ($partialQty > 0) {
-//                             $dispatchedWeight = $partialQty * $partialWtPerPacket;
-//                             $dispatchedPackets = $partialQty;
-//                         }
-
-//                         // Update remaining packet counts
-//                         $remainingComplete = $packingList->complete_packet_count - $completeQty;
-//                         $remainingPartial = $packingList->partial_packet_count - $partialQty;
-//                         $newBalWeight = $underProduction->bal_weight - $dispatchedWeight;
-
-//                         // Determine declare_status and dispatch_status
-//                         $declareStatus = ($remainingComplete == 0 && $remainingPartial == 0 && $newBalWeight <= 0 && $balanceOption === 'dispatch')
-//                             ? 'dispatch'
-//                             : 'partially_dispatch';
-
-//                         if ($balanceOption === 'scrap' && $newBalWeight > 0) {
-//                             $declareStatus = 'scrap';
-//                         } elseif ($balanceOption === 'keep_balance' && ($remainingComplete > 0 || $remainingPartial > 0 || $newBalWeight > 0)) {
-//                             $declareStatus = 'keep_balance';
-//                         }
-
-//                         // Update plan_ctl_cuts with declare_status
-//                         PlanCtlCut::where('ctl_cut_id', $cutId)->update([
-//                             'ctl_bal_weight' => $balanceOption === 'keep_balance' ? $newBalWeight : 0,
-//                             'declare_status' => $declareStatus,
-//                         ]);
-
-//                         if ($dispatchedPackets > 0) {
-//                             // Create Dispatch record
-//                             $dispatch = Dispatch::create([
-//                                 'plan_id' => $validated['plan_id'],
-//                                 'coil_id' => $validated['coil_id'],
-//                                 'user_id' => auth()->id(),
-//                                 'type' => $processType,
-//                                 'process_id' => $processId,
-//                                 'cut_id' => $cutId,
-//                                 'dispatch_option' => 'dispatch',
-//                                 'gross_weight' => $grossWeight,
-//                                 'dispatched_wt' => $dispatchedWeight,
-//                                 'packets' => $dispatchedPackets,
-//                                 'ctl_bal_weight' => $balanceOption === 'dispatch' && $newBalWeight > 0 ? $newBalWeight : null,
-//                                 'cut_remark' => $cutRemark ?: null,
-//                                 'vehicle_no' => $validated['vehicle_no'],
-//                                 'driver_name' => $validated['driver_name'],
-//                                 'driver_mobile' => $validated['driver_mobile'],
-//                                 'transport_date' => $validated['transport_date'],
-//                                 'destination' => $validated['destination'],
-//                                 'location' => $validated['location'],
-//                                 'remark' => $validated['remark'],
-//                             ]);
-
-//                             // Update ctl_packing_list
-//                             $packingList->update([
-//                                 'complete_packet_count' => $remainingComplete,
-//                                 'partial_packet_count' => $remainingPartial,
-//                                 'complete_packet_wt' => $completeWtPerPacket,
-//                                 'partial_packet_wt' => $partialWtPerPacket,
-//                             ]);
-
-//                             // Update under_production_cuts
-//                             $dispatchStatus = ($remainingComplete == 0 && $remainingPartial == 0 && $newBalWeight <= 0 && $balanceOption === 'dispatch')
-//                                 ? 'dispatched'
-//                                 : 'Pending';
-
-//                             $underProduction->update([
-//                                 'bal_weight' => max(0, $newBalWeight),
-//                                 'dispatch_status' => $dispatchStatus,
-//                             ]);
-
-//                             Log::info("Dispatch created for CTL cut ID {$cutId}, process ID {$processId}", [
-//                                 'complete_packets' => $completeQty,
-//                                 'partial_packets' => $partialQty,
-//                                 'dispatched_weight' => $dispatchedWeight,
-//                                 'gross_weight' => $grossWeight,
-//                                 'balance_weight' => $newBalWeight,
-//                                 'balance_option' => $balanceOption,
-//                                 'dispatch_id' => $dispatch->id,
-//                                 'cut_remark' => $cutRemark,
-//                                 'declare_status' => $declareStatus,
-//                             ]);
-//                         }
-
-//                         // Handle balance weight for CTL cuts
-//                         if ($newBalWeight > 0 && $balanceOption === 'scrap') {
-//                             Scrap::create([
-//                                 'plan_id' => $validated['plan_id'],
-//                                 'process_id' => $processId,
-//                                 'process_type' => $processType,
-//                                 'cut_id' => $cutId,
-//                                 'scrap_weight' => $newBalWeight,
-//                             ]);
-
-//                             $underProduction->update(['dispatch_status' => 'scraped']);
-
-//                             Log::info("Scrap created for CTL cut ID {$cutId}, process ID {$processId}", [
-//                                 'scrap_weight' => $newBalWeight,
-//                             ]);
-//                         } elseif ($balanceOption === 'dispatch' && $newBalWeight > 0 && $dispatchedPackets == 0) {
-//                             $dispatch = Dispatch::create([
-//                                 'plan_id' => $validated['plan_id'],
-//                                 'coil_id' => $validated['coil_id'],
-//                                 'user_id' => auth()->id(),
-//                                 'type' => $processType,
-//                                 'process_id' => $processId,
-//                                 'cut_id' => $cutId,
-//                                 'dispatch_option' => 'dispatch',
-//                                 'gross_weight' => $newBalWeight,
-//                                 'dispatched_wt' => $newBalWeight,
-//                                 'packets' => 0,
-//                                 'ctl_bal_weight' => $newBalWeight,
-//                                 'cut_remark' => $cutRemark ?: null,
-//                                 'vehicle_no' => $validated['vehicle_no'],
-//                                 'driver_name' => $validated['driver_name'],
-//                                 'driver_mobile' => $validated['driver_mobile'],
-//                                 'transport_date' => $validated['transport_date'],
-//                                 'destination' => $validated['destination'],
-//                                 'location' => $validated['location'],
-//                                 'remark' => $validated['remark'],
-//                             ]);
-
-//                             // Only mark as dispatched if no packets remain and balance is fully dispatched
-//                             $dispatchStatus = ($remainingComplete == 0 && $remainingPartial == 0) ? 'dispatched' : 'Pending';
-//                             $underProduction->update(['dispatch_status' => $dispatchStatus]);
-//                         } elseif ($balanceOption === 'keep_balance' && ($remainingComplete > 0 || $remainingPartial > 0 || $newBalWeight > 0)) {
-//                             $underProduction->update(['dispatch_status' => 'Pending']);
-//                         }
-//                     } elseif ($processType === 'crs') {
-//                         if ($hasDependentCtl) {
-//                             if ($balanceOption === 'dispatch') {
-//                                 $dispatch_wt = $balanceWeight; // Define dispatch_wt as balance_weight only
-//                                 $dispatch = Dispatch::create([
-//                                     'plan_id' => $validated['plan_id'],
-//                                     'coil_id' => $validated['coil_id'],
-//                                     'user_id' => auth()->id(),
-//                                     'type' => $processType,
-//                                     'process_id' => $processId,
-//                                     'cut_id' => $cutId,
-//                                     'dispatch_option' => 'dispatch',
-//                                     'gross_weight' => $grossWeight,
-//                                     'dispatched_wt' => $dispatch_wt, // Use balance_weight only
-//                                     'crs_bal_weight' => $balanceWeight,
-//                                     'cut_remark' => $cutRemark ?: null,
-//                                     'vehicle_no' => $validated['vehicle_no'],
-//                                     'driver_name' => $validated['driver_name'],
-//                                     'driver_mobile' => $validated['driver_mobile'],
-//                                     'transport_date' => $validated['transport_date'],
-//                                     'destination' => $validated['destination'],
-//                                     'location' => $validated['location'],
-//                                     'remark' => $validated['remark'],
-//                                 ]);
-
-//                                 $underProduction->update(['dispatch_status' => 'dispatched']);
-
-//                                 Log::info("Dispatch created for CRS cut ID {$cutId} with dependent CTL, process ID {$processId}", [
-//                                     'prod_weight' => $prodWeight,
-//                                     'balance_weight' => $balanceWeight,
-//                                     'gross_weight' => $grossWeight,
-//                                     'dispatched_wt' => $dispatch_wt,
-//                                     'balance_option' => $balanceOption,
-//                                     'dispatch_id' => $dispatch->id,
-//                                     'cut_remark' => $cutRemark,
-//                                 ]);
-//                             } elseif ($balanceOption === 'scrap') {
-//                                 Scrap::create([
-//                                     'plan_id' => $validated['plan_id'],
-//                                     'process_id' => $processId,
-//                                     'process_type' => $processType,
-//                                     'cut_id' => $cutId,
-//                                     'scrap_weight' => $balanceWeight,
-//                                 ]);
-
-//                                 $underProduction->update(['dispatch_status' => 'scraped']);
-
-//                                 Log::info("Scrap created for CRS cut ID {$cutId} with dependent CTL, process ID {$processId}", [
-//                                     'scrap_weight' => $balanceWeight,
-//                                 ]);
-//                             } elseif ($balanceOption === 'keep_balance') {
-//                                 $underProduction->update(['dispatch_status' => 'Pending']);
-//                             }
-//                         } else {
-//                             // Independent CRS cut
-//                             $dispatch = Dispatch::create([
-//                                 'plan_id' => $validated['plan_id'],
-//                                 'coil_id' => $validated['coil_id'],
-//                                 'user_id' => auth()->id(),
-//                                 'type' => $processType,
-//                                 'process_id' => $processId,
-//                                 'cut_id' => $cutId,
-//                                 'dispatch_option' => 'dispatch',
-//                                 'gross_weight' => $grossWeight,
-//                                 'dispatched_wt' => $grossWeight, // Use grossWeight for independent CRS cuts
-//                                 'crs_bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
-//                                 'cut_remark' => $cutRemark ?: null,
-//                                 'vehicle_no' => $validated['vehicle_no'],
-//                                 'driver_name' => $validated['driver_name'],
-//                                 'driver_mobile' => $validated['driver_mobile'],
-//                                 'transport_date' => $validated['transport_date'],
-//                                 'destination' => $validated['destination'],
-//                                 'location' => $validated['location'],
-//                                 'remark' => $validated['remark'],
-//                             ]);
-
-//                             // Update dispatch_status based on balance option
-//                             $dispatchStatus = ($balanceWeight > 0 && $balanceOption === 'keep_balance') ? 'partially_dispatch' : 'dispatched';
-//                             $underProduction->update([
-//                                 'bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
-//                                 'dispatch_status' => $dispatchStatus,
-//                             ]);
-
-//                             Log::info("Dispatch created for CRS cut ID {$cutId} without dependent CTL, process ID {$processId}", [
-//                                 'prod_weight' => $prodWeight,
-//                                 'balance_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
-//                                 'gross_weight' => $grossWeight,
-//                                 'dispatched_wt' => $grossWeight,
-//                                 'balance_option' => $balanceOption,
-//                                 'dispatch_id' => $dispatch->id,
-//                                 'cut_remark' => $cutRemark,
-//                                 'dispatch_status' => $dispatchStatus,
-//                             ]);
-
-//                             if ($balanceWeight > 0 && $balanceOption === 'scrap') {
-//                                 Scrap::create([
-//                                     'plan_id' => $validated['plan_id'],
-//                                     'process_id' => $processId,
-//                                     'process_type' => $processType,
-//                                     'cut_id' => $cutId,
-//                                     'scrap_weight' => $balanceWeight,
-//                                 ]);
-
-//                                 $underProduction->update(['dispatch_status' => 'scraped']);
-
-//                                 Log::info("Scrap created for CRS cut ID {$cutId} without dependent CTL, process ID {$processId}", [
-//                                     'scrap_weight' => $balanceWeight,
-//                                 ]);
-//                             }
-//                         }
-//                     }
-//                 }
-//             }
-
-//             // Update plan status
-//             $pendingCuts = UnderProductionCut::where('plan_id', $plan->id)
-//                 ->where('dispatch_status', 'Pending')
-//                 ->exists();
-//             // Additional check for CTL cuts with remaining packets
-//             $hasRemainingPackets = false;
-//             if (!empty($validated['selected_cuts'])) {
-//                 foreach ($validated['selected_cuts'] as $cut) {
-//                     if ($cut['process_type'] === 'ctl') {
-//                         $cutId = $cut['cut_id'];
-//                         $packingList = CtlPackingList::where('plan_id', $planId)
-//                             ->where('cut_id', $cutId)
-//                             ->first();
-//                         if ($packingList && ($packingList->complete_packet_count > 0 || $packingList->partial_packet_count > 0)) {
-//                             $hasRemainingPackets = true;
-//                             break;
-//                         }
-//                     }
-//                 }
-//             }
-//             $plan->status = ($pendingCuts || $hasRemainingPackets)
-//                 ? 'partially_dispatch'
-//                 : 'dispatched';
-//             $plan->save();
-
-//             DB::commit();
-
-//             return response()->json([
-//                 'success' => true,
-//                 'message' => 'Dispatch processed successfully.',
-//                 'redirect_url' => route('dispatches.index'),
-//             ]);
-//         } catch (\Exception $e) {
-//             DB::rollBack();
-//             Log::error('Dispatch error: ' . $e->getMessage(), [
-//                 'plan_id' => $planId,
-//                 'trace' => $e->getTraceAsString(),
-//             ]);
-//             return response()->json([
-//                 'success' => false,
-//                 'message' => 'Failed to process dispatch: ' . $e->getMessage(),
-//             ], 500);
-//         }
-//     }
-
-
-
-public function store(Request $request, $planId)
+
+
+    //from live
+    // public function store(Request $request, $planId)
+    // {
+    //     try {
+    //         // Validate request
+    //         $validated = $request->validate([
+    //             'plan_id' => 'required|exists:plans,id',
+    //             'coil_id' => 'required|exists:coils,coil_id',
+    //             'inward_id' => 'required|exists:inwards,inward_id',
+    //             'crr_no' => 'required|string|min:1|max:255|not_in:N/A',
+    //             'total_prod_weight' => 'required|numeric|gt:0',
+    //             'rem_coil_wt' => 'required|numeric|gte:0',
+    //             'coil_dispatch_option' => 'required_if:rem_coil_wt,>,0|in:dispatch,scrap,keep_balance',
+    //             'selected_cuts' => 'nullable|array',
+    //             'selected_cuts.*' => 'required|array',
+    //             'selected_cuts.*.cut_id' => 'required|integer|gt:0',
+    //             'selected_cuts.*.process_id' => 'required|integer|gt:0',
+    //             'selected_cuts.*.process_type' => 'required|in:crs,ctl',
+    //             'cut_balance_options' => 'required_if:selected_cuts,!=,null|array',
+    //             'cut_balance_options.*.*' => 'required|in:dispatch,scrap,keep_balance',
+    //             'gross_weights' => 'required_if:selected_cuts,!=,null|array',
+    //             'gross_weights.*.*' => 'required|numeric|gt:0',
+    //             'cut_remarks' => 'required_if:selected_cuts,!=,null|array',
+    //             'cut_remarks.*.*' => 'nullable|string|max:1000',
+    //             'complete_packet_qty' => 'required_if:selected_cuts.*.process_type,ctl|array',
+    //             'complete_packet_qty.*.*' => 'nullable|integer|min:0',
+    //             'partial_packet_qty' => 'required_if:selected_cuts.*.process_type,ctl|array',
+    //             'partial_packet_qty.*.*' => 'nullable|integer|min:0',
+    //             'vehicle_no' => 'required|string|min:1|max:255',
+    //             'driver_name' => 'required|string|min:1|max:255',
+    //             'driver_mobile' => 'required|string|regex:/^\d{10}$/',
+    //             'transport_date' => 'required|date',
+    //             'destination' => 'required|string|min:1|max:500',
+    //             'location' => 'nullable|string|max:255',
+    //             'remark' => 'nullable|string|max:1000',
+    //             '*' => [
+    //                 function ($attribute, $value, $fail) use ($request) {
+    //                     if (empty($request->selected_cuts) && $request->rem_coil_wt == 0) {
+    //                         $fail('At least one cut or coil balance must be dispatched.');
+    //                     }
+    //                 },
+    //             ],
+    //         ]);
+
+    //         // Custom validation for CTL cut remarks and packet quantities
+    //         if (!empty($request->selected_cuts)) {
+    //             foreach ($request->selected_cuts as $index => $cut) {
+    //                 $processId = $cut['process_id'];
+    //                 $cutId = $cut['cut_id'];
+    //                 $processType = $cut['process_type'];
+    //                 $remark = $request->cut_remarks[$processId][$cutId] ?? '';
+
+    //                 if ($processType === 'ctl') {
+    //                     if (trim($remark) === '') {
+    //                         return response()->json([
+    //                             'success' => false,
+    //                             'message' => "Remark is required for CTL cut ID {$cutId} in process {$processId}",
+    //                         ], 422);
+    //                     }
+
+    //                     $packingList = CtlPackingList::where('plan_id', $planId)
+    //                         ->where('cut_id', $cutId)
+    //                         ->first();
+
+    //                     if (!$packingList) {
+    //                         return response()->json([
+    //                             'success' => false,
+    //                             'message' => "No packing list found for CTL cut ID {$cutId}",
+    //                         ], 422);
+    //                     }
+
+    //                     $completeQty = $request->complete_packet_qty[$processId][$cutId] ?? 0;
+    //                     $partialQty = $request->partial_packet_qty[$processId][$cutId] ?? 0;
+    //                     $remainingComplete = $packingList->complete_packet_count ?? 0;
+    //                     $remainingPartial = $packingList->partial_packet_count ?? 0;
+
+    //                     if ($completeQty > $remainingComplete) {
+    //                         return response()->json([
+    //                             'success' => false,
+    //                             'message' => "Complete packet quantity ({$completeQty}) exceeds remaining complete packets ({$remainingComplete}) for CTL cut ID {$cutId}",
+    //                         ], 422);
+    //                     }
+
+    //                     if ($partialQty > $remainingPartial) {
+    //                         return response()->json([
+    //                             'success' => false,
+    //                             'message' => "Partial packet quantity ({$partialQty}) exceeds remaining partial packets ({$remainingPartial}) for CTL cut ID {$cutId}",
+    //                         ], 422);
+    //                     }
+
+    //                     if ($completeQty === 0 && $partialQty === 0 && ($request->cut_balance_options[$processId][$cutId] ?? 'dispatch') !== 'scrap') {
+    //                         return response()->json([
+    //                             'success' => false,
+    //                             'message' => "At least one packet must be dispatched or balance must be scrapped for CTL cut ID {$cutId}",
+    //                         ], 422);
+    //                     }
+    //                 }
+    //             }
+    //         }
+
+    //         DB::beginTransaction();
+
+    //         $plan = Plan::findOrFail($planId);
+    //         $grossWeights = $validated['gross_weights'] ?? [];
+    //         $cutRemarks = $validated['cut_remarks'] ?? [];
+    //         $completePacketQtys = $request->complete_packet_qty ?? [];
+    //         $partialPacketQtys = $request->partial_packet_qty ?? [];
+
+    //         // Handle coil dispatch
+    //         if ($validated['rem_coil_wt'] > 0) {
+    //             if ($validated['coil_dispatch_option'] === 'dispatch') {
+    //                 Dispatch::create([
+    //                     'plan_id' => $validated['plan_id'],
+    //                     'coil_id' => $validated['coil_id'],
+    //                     'user_id' => auth()->id(),
+    //                     'type' => 'coil',
+    //                     'cut_id' => $validated['coil_id'],
+    //                     'dispatch_option' => 'dispatch',
+    //                     'gross_weight' => $validated['rem_coil_wt'],
+    //                     'dispatched_wt' => $validated['rem_coil_wt'],
+    //                     'vehicle_no' => $validated['vehicle_no'],
+    //                     'driver_name' => $validated['driver_name'],
+    //                     'driver_mobile' => $validated['driver_mobile'],
+    //                     'transport_date' => $validated['transport_date'],
+    //                     'destination' => $validated['destination'],
+    //                     'location' => $validated['location'],
+    //                     'remark' => $validated['remark'],
+    //                     'cut_remark' => '',
+    //                 ]);
+    //                 Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => 0]);
+    //             } elseif ($validated['coil_dispatch_option'] === 'scrap') {
+    //                 Scrap::create([
+    //                     'plan_id' => $validated['plan_id'],
+    //                     'process_id' => null,
+    //                     'process_type' => 'coil',
+    //                     'cut_id' => $validated['coil_id'],
+    //                     'scrap_weight' => $validated['rem_coil_wt'],
+    //                 ]);
+    //                 Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => 0]);
+    //             } elseif ($validated['coil_dispatch_option'] === 'keep_balance') {
+    //                 Coil::where('coil_id', $validated['coil_id'])->update(['balance_coil' => $validated['rem_coil_wt']]);
+    //             }
+    //         }
+
+    //         // Handle selected cuts if provided
+    //         if (!empty($validated['selected_cuts'])) {
+    //             foreach ($validated['selected_cuts'] as $cut) {
+    //                 $cutId = $cut['cut_id'];
+    //                 $processId = $cut['process_id'];
+    //                 $processType = $cut['process_type'];
+    //                 $grossWeight = $grossWeights[$processId][$cutId] ?? null;
+    //                 $cutRemark = trim($cutRemarks[$processId][$cutId] ?? '');
+    //                 $balanceOption = $validated['cut_balance_options'][$processId][$cutId] ?? 'dispatch';
+
+    //                 if (!$grossWeight) {
+    //                     throw new \Exception("Gross weight missing for cut {$cutId}");
+    //                 }
+
+    //                 // Load cut model
+    //                 $cutModel = $processType === 'crs'
+    //                     ? PlanCrsCut::where('crs_cut_id', $cutId)->first()
+    //                     : PlanCtlCut::where('ctl_cut_id', $cutId)->first();
+
+    //                 if (!$cutModel) {
+    //                     throw new \Exception("Cut ID {$cutId} not found");
+    //                 }
+
+    //                 // Load UnderProductionCut
+    //                 $underProduction = UnderProductionCut::where('plan_id', $plan->id)
+    //                     ->where('process_id', $processId)
+    //                     ->where('cut_id', $cutId)
+    //                     ->where('cut_type', $processType)
+    //                     ->where('dispatch_status', 'Pending')
+    //                     ->first();
+
+    //                 if (!$underProduction) {
+    //                     throw new \Exception("No pending UnderProductionCut found for cut ID {$cutId} in process {$processId}");
+    //                 }
+
+    //                 // Get prod_weight and balance_weight
+    //                 $prodWeight = $underProduction->prod_weight ?? 0;
+    //                 $balanceWeight = $processType === 'crs' ? ($cutModel->crs_bal_weight ?? 0) : ($cutModel->ctl_bal_weight ?? 0);
+
+    //                 if ($prodWeight <= 0) {
+    //                     throw new \Exception("Production weight is zero or invalid for cut ID {$cutId}");
+    //                 }
+
+    //                 // Validate gross_weight for CRS cuts
+    //                 if ($processType === 'crs') {
+    //                     $availableWeight = $processType === 'crs' && PlanCtlCut::where('crs_id', $cutId)->exists()
+    //                         ? ($prodWeight + $balanceWeight)
+    //                         : $prodWeight;
+    //                     if ($grossWeight > $availableWeight) {
+    //                         throw new \Exception("Gross weight ({$grossWeight}) exceeds available weight ({$availableWeight}) for CRS cut ID {$cutId}");
+    //                     }
+    //                 }
+
+    //                 // Update cut table with balance weight and declare_status for CRS
+    //                 if ($processType === 'crs') {
+    //                     $newCrsBalWeight = $balanceOption === 'keep_balance' ? $balanceWeight : max(0, $balanceWeight - $grossWeight);
+    //                     PlanCrsCut::where('crs_cut_id', $cutId)->update([
+    //                         'crs_bal_weight' => $newCrsBalWeight,
+    //                         'declare_status' => $balanceOption,
+    //                     ]);
+    //                 }
+
+    //                 if ($processType === 'ctl') {
+    //                     // Handle packet-wise dispatching
+    //                     $completeQty = $completePacketQtys[$processId][$cutId] ?? 0;
+    //                     $partialQty = $partialPacketQtys[$processId][$cutId] ?? 0;
+    //                     $packingList = CtlPackingList::where('plan_id', $planId)
+    //                         ->where('cut_id', $cutId)
+    //                         ->first();
+
+    //                     if (!$packingList) {
+    //                         throw new \Exception("No packing list found for CTL cut ID {$cutId}");
+    //                     }
+
+    //                     // Use complete_packet_wt and partial_packet_wt directly as per-packet weights
+    //                     $completeWtPerPacket = $packingList->complete_packet_wt ?? 0;
+    //                     $partialWtPerPacket = $packingList->partial_packet_wt ?? 0;
+
+    //                     $dispatchedWeight = 0;
+    //                     $dispatchedPackets = 0;
+
+    //                     // Calculate dispatched weight based on the provided packet type
+    //                     if ($completeQty > 0) {
+    //                         $dispatchedWeight = $completeQty * $completeWtPerPacket;
+    //                         $dispatchedPackets = $completeQty;
+    //                     } elseif ($partialQty > 0) {
+    //                         $dispatchedWeight = $partialQty * $partialWtPerPacket;
+    //                         $dispatchedPackets = $partialQty;
+    //                     }
+
+    //                     // Update remaining packet counts
+    //                     $remainingComplete = $packingList->complete_packet_count - $completeQty;
+    //                     $remainingPartial = $packingList->partial_packet_count - $partialQty;
+    //                     $newBalWeight = $underProduction->bal_weight - $dispatchedWeight;
+
+    //                     // Determine declare_status and dispatch_status
+    //                     $declareStatus = ($remainingComplete == 0 && $remainingPartial == 0 && $newBalWeight <= 0 && $balanceOption === 'dispatch')
+    //                         ? 'dispatch'
+    //                         : 'partially_dispatch';
+
+    //                     if ($balanceOption === 'scrap' && $newBalWeight > 0) {
+    //                         $declareStatus = 'scrap';
+    //                     } elseif ($balanceOption === 'keep_balance' && ($remainingComplete > 0 || $remainingPartial > 0 || $newBalWeight > 0)) {
+    //                         $declareStatus = 'keep_balance';
+    //                     }
+
+    //                     // Update plan_ctl_cuts with declare_status
+    //                     PlanCtlCut::where('ctl_cut_id', $cutId)->update([
+    //                         'ctl_bal_weight' => $balanceOption === 'keep_balance' ? $newBalWeight : 0,
+    //                         'declare_status' => $declareStatus,
+    //                     ]);
+
+    //                     if ($dispatchedPackets > 0) {
+    //                         // Create Dispatch record
+    //                         $dispatch = Dispatch::create([
+    //                             'plan_id' => $validated['plan_id'],
+    //                             'coil_id' => $validated['coil_id'],
+    //                             'user_id' => auth()->id(),
+    //                             'type' => $processType,
+    //                             'process_id' => $processId,
+    //                             'cut_id' => $cutId,
+    //                             'dispatch_option' => 'dispatch',
+    //                             'gross_weight' => $grossWeight,
+    //                             'dispatched_wt' => $dispatchedWeight,
+    //                             'packets' => $dispatchedPackets,
+    //                             'ctl_bal_weight' => $balanceOption === 'dispatch' && $newBalWeight > 0 ? $newBalWeight : null,
+    //                             'cut_remark' => $cutRemark ?: null,
+    //                             'vehicle_no' => $validated['vehicle_no'],
+    //                             'driver_name' => $validated['driver_name'],
+    //                             'driver_mobile' => $validated['driver_mobile'],
+    //                             'transport_date' => $validated['transport_date'],
+    //                             'destination' => $validated['destination'],
+    //                             'location' => $validated['location'],
+    //                             'remark' => $validated['remark'],
+    //                         ]);
+
+    //                         // Update ctl_packing_list
+    //                         $packingList->update([
+    //                             'complete_packet_count' => $remainingComplete,
+    //                             'partial_packet_count' => $remainingPartial,
+    //                             'complete_packet_wt' => $completeWtPerPacket,
+    //                             'partial_packet_wt' => $partialWtPerPacket,
+    //                         ]);
+
+    //                         // Update under_production_cuts
+    //                         $dispatchStatus = ($remainingComplete == 0 && $remainingPartial == 0 && $newBalWeight <= 0 && $balanceOption === 'dispatch')
+    //                             ? 'dispatched'
+    //                             : 'Pending';
+
+    //                         $underProduction->update([
+    //                             'bal_weight' => max(0, $newBalWeight),
+    //                             'dispatch_status' => $dispatchStatus,
+    //                         ]);
+
+    //                         Log::info("Dispatch created for CTL cut ID {$cutId}, process ID {$processId}", [
+    //                             'complete_packets' => $completeQty,
+    //                             'partial_packets' => $partialQty,
+    //                             'dispatched_weight' => $dispatchedWeight,
+    //                             'gross_weight' => $grossWeight,
+    //                             'balance_weight' => $newBalWeight,
+    //                             'balance_option' => $balanceOption,
+    //                             'dispatch_id' => $dispatch->id,
+    //                             'cut_remark' => $cutRemark,
+    //                             'declare_status' => $declareStatus,
+    //                         ]);
+    //                     }
+
+    //                     // Handle balance weight for CTL cuts
+    //                     if ($newBalWeight > 0 && $balanceOption === 'scrap') {
+    //                         Scrap::create([
+    //                             'plan_id' => $validated['plan_id'],
+    //                             'process_id' => $processId,
+    //                             'process_type' => $processType,
+    //                             'cut_id' => $cutId,
+    //                             'scrap_weight' => $newBalWeight,
+    //                         ]);
+
+    //                         $underProduction->update(['dispatch_status' => 'scraped']);
+
+    //                         Log::info("Scrap created for CTL cut ID {$cutId}, process ID {$processId}", [
+    //                             'scrap_weight' => $newBalWeight,
+    //                         ]);
+    //                     } elseif ($balanceOption === 'dispatch' && $newBalWeight > 0 && $dispatchedPackets == 0) {
+    //                         $dispatch = Dispatch::create([
+    //                             'plan_id' => $validated['plan_id'],
+    //                             'coil_id' => $validated['coil_id'],
+    //                             'user_id' => auth()->id(),
+    //                             'type' => $processType,
+    //                             'process_id' => $processId,
+    //                             'cut_id' => $cutId,
+    //                             'dispatch_option' => 'dispatch',
+    //                             'gross_weight' => $newBalWeight,
+    //                             'dispatched_wt' => $newBalWeight,
+    //                             'packets' => 0,
+    //                             'ctl_bal_weight' => $newBalWeight,
+    //                             'cut_remark' => $cutRemark ?: null,
+    //                             'vehicle_no' => $validated['vehicle_no'],
+    //                             'driver_name' => $validated['driver_name'],
+    //                             'driver_mobile' => $validated['driver_mobile'],
+    //                             'transport_date' => $validated['transport_date'],
+    //                             'destination' => $validated['destination'],
+    //                             'location' => $validated['location'],
+    //                             'remark' => $validated['remark'],
+    //                         ]);
+
+    //                         // Only mark as dispatched if no packets remain and balance is fully dispatched
+    //                         $dispatchStatus = ($remainingComplete == 0 && $remainingPartial == 0) ? 'dispatched' : 'Pending';
+    //                         $underProduction->update(['dispatch_status' => $dispatchStatus]);
+    //                     } elseif ($balanceOption === 'keep_balance' && ($remainingComplete > 0 || $remainingPartial > 0 || $newBalWeight > 0)) {
+    //                         $underProduction->update(['dispatch_status' => 'Pending']);
+    //                     }
+    //                 } elseif ($processType === 'crs') {
+    //                     // Check if CRS cut has dependent CTL cuts
+    //                     $hasDependentCtl = PlanCtlCut::where('crs_id', $cutId)->exists();
+
+    //                     if ($balanceOption === 'dispatch') {
+    //                         // Validate that balanceWeight is sufficient for dispatching
+    //                         if ($balanceWeight <= 0) {
+    //                             throw new \Exception("Balance weight is zero or negative for CRS cut ID {$cutId}, cannot dispatch");
+    //                         }
+
+    //                         $dispatch_wt = $balanceWeight; // Define dispatch_wt as balance_weight
+    //                         $dispatch = Dispatch::create([
+    //                             'plan_id' => $validated['plan_id'],
+    //                             'coil_id' => $validated['coil_id'],
+    //                             'user_id' => auth()->id(),
+    //                             'type' => $processType,
+    //                             'process_id' => $processId,
+    //                             'cut_id' => $cutId,
+    //                             'dispatch_option' => 'dispatch',
+    //                             'gross_weight' => $grossWeight,
+    //                             'dispatched_wt' => $dispatch_wt, // Use balance_weight for all CRS cuts
+    //                             'crs_bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
+    //                             'cut_remark' => $cutRemark ?: null,
+    //                             'vehicle_no' => $validated['vehicle_no'],
+    //                             'driver_name' => $validated['driver_name'],
+    //                             'driver_mobile' => $validated['driver_mobile'],
+    //                             'transport_date' => $validated['transport_date'],
+    //                             'destination' => $validated['destination'],
+    //                             'location' => $validated['location'],
+    //                             'remark' => $validated['remark'],
+    //                         ]);
+
+    //                         // Update dispatch_status based on balance option
+    //                         $dispatchStatus = ($balanceWeight > 0 && $balanceOption === 'keep_balance') ? 'partially_dispatch' : 'dispatched';
+    //                         $underProduction->update([
+    //                             'bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
+    //                             'dispatch_status' => $dispatchStatus,
+    //                         ]);
+
+    //                         Log::info("Dispatch created for CRS cut ID {$cutId}, process ID {$processId}", [
+    //                             'prod_weight' => $prodWeight,
+    //                             'balance_weight' => $balanceWeight,
+    //                             'gross_weight' => $grossWeight,
+    //                             'dispatched_wt' => $dispatch_wt,
+    //                             'balance_option' => $balanceOption,
+    //                             'dispatch_id' => $dispatch->id,
+    //                             'cut_remark' => $cutRemark,
+    //                             'dispatch_status' => $dispatchStatus,
+    //                             'has_dependent_ctl' => $hasDependentCtl,
+    //                         ]);
+    //                     } elseif ($balanceOption === 'scrap') {
+    //                         Scrap::create([
+    //                             'plan_id' => $validated['plan_id'],
+    //                             'process_id' => $processId,
+    //                             'process_type' => $processType,
+    //                             'cut_id' => $cutId,
+    //                             'scrap_weight' => $balanceWeight,
+    //                         ]);
+
+    //                         $underProduction->update(['dispatch_status' => 'scraped']);
+
+    //                         Log::info("Scrap created for CRS cut ID {$cutId}, process ID {$processId}", [
+    //                             'scrap_weight' => $balanceWeight,
+    //                         ]);
+    //                     } elseif ($balanceOption === 'keep_balance') {
+    //                         $underProduction->update(['dispatch_status' => 'Pending']);
+    //                     }
+    //                 }
+    //             }
+    //         }
+
+    //         // Update plan status
+    //         $pendingCuts = UnderProductionCut::where('plan_id', $plan->id)
+    //             ->where('dispatch_status', 'Pending')
+    //             ->exists();
+    //         // Additional check for CTL cuts with remaining packets
+    //         $hasRemainingPackets = false;
+    //         if (!empty($validated['selected_cuts'])) {
+    //             foreach ($validated['selected_cuts'] as $cut) {
+    //                 if ($cut['process_type'] === 'ctl') {
+    //                     $cutId = $cut['cut_id'];
+    //                     $packingList = CtlPackingList::where('plan_id', $planId)
+    //                         ->where('cut_id', $cutId)
+    //                         ->first();
+    //                     if ($packingList && ($packingList->complete_packet_count > 0 || $packingList->partial_packet_count > 0)) {
+    //                         $hasRemainingPackets = true;
+    //                         break;
+    //                     }
+    //                 }
+    //             }
+    //         }
+    //         $plan->status = ($pendingCuts || $hasRemainingPackets)
+    //             ? 'partially_dispatch'
+    //             : 'dispatched';
+    //         $plan->save();
+
+    //         DB::commit();
+
+    //         return response()->json([
+    //             'success' => true,
+    //             'message' => 'Dispatch processed successfully.',
+    //             'redirect_url' => route('dispatches.index'),
+    //         ]);
+    //     } catch (\Exception $e) {
+    //         DB::rollBack();
+    //         Log::error('Dispatch error: ' . $e->getMessage(), [
+    //             'plan_id' => $planId,
+    //             'trace' => $e->getTraceAsString(),
+    //         ]);
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => 'Failed to process dispatch: ' . $e->getMessage(),
+    //         ], 500);
+    //     }
+    // }
+
+
+
+    //from grok
+    public function store(Request $request, $planId)
     {
         try {
             // Validate request
@@ -2092,17 +2017,9 @@ public function store(Request $request, $planId)
                         $completeWtPerPacket = $packingList->complete_packet_wt ?? 0;
                         $partialWtPerPacket = $packingList->partial_packet_wt ?? 0;
 
-                        $dispatchedWeight = 0;
-                        $dispatchedPackets = 0;
-
-                        // Calculate dispatched weight based on the provided packet type
-                        if ($completeQty > 0) {
-                            $dispatchedWeight = $completeQty * $completeWtPerPacket;
-                            $dispatchedPackets = $completeQty;
-                        } elseif ($partialQty > 0) {
-                            $dispatchedWeight = $partialQty * $partialWtPerPacket;
-                            $dispatchedPackets = $partialQty;
-                        }
+                        // Calculate dispatched weight for both complete and partial packets
+                        $dispatchedWeight = ($completeQty * $completeWtPerPacket) + ($partialQty * $partialWtPerPacket);
+                        $dispatchedPackets = $completeQty + $partialQty;
 
                         // Update remaining packet counts
                         $remainingComplete = $packingList->complete_packet_count - $completeQty;
@@ -2245,7 +2162,7 @@ public function store(Request $request, $planId)
                                 'cut_id' => $cutId,
                                 'dispatch_option' => 'dispatch',
                                 'gross_weight' => $grossWeight,
-                                'dispatched_wt' => $dispatch_wt, // Use balance_weight for all CRS cuts
+                                'dispatched_wt' => $dispatch_wt,
                                 'crs_bal_weight' => $balanceOption === 'keep_balance' ? $balanceWeight : 0,
                                 'cut_remark' => $cutRemark ?: null,
                                 'vehicle_no' => $validated['vehicle_no'],
@@ -2300,7 +2217,6 @@ public function store(Request $request, $planId)
             $pendingCuts = UnderProductionCut::where('plan_id', $plan->id)
                 ->where('dispatch_status', 'Pending')
                 ->exists();
-            // Additional check for CTL cuts with remaining packets
             $hasRemainingPackets = false;
             if (!empty($validated['selected_cuts'])) {
                 foreach ($validated['selected_cuts'] as $cut) {
@@ -2340,6 +2256,12 @@ public function store(Request $request, $planId)
             ], 500);
         }
     }
+
+
+
+
+
+
 
 
 
@@ -2492,7 +2414,7 @@ public function store(Request $request, $planId)
 
         return redirect()->route('dispatches.index')->with('success', 'Transportation details updated successfully.');
     }
-    
+
     public function transportation()
     {
 
@@ -2516,197 +2438,6 @@ public function store(Request $request, $planId)
 
 
 
-    //MAM CODE
-    // public function readyToDispatch($id)
-    // {
-    //     try {
-    //         // Load the plan with related data
-    //         $plan = Plan::with([
-    //             'client',
-    //             'coil',
-    //             'grade',
-    //             'processes.crsCuts.underProductionCuts' => fn($query) => $query->where('cut_type', 'crs')->where('dispatch_status', 'Pending'),
-    //             'processes.ctlCuts.underProductionCuts' => fn($query) => $query->where('cut_type', 'ctl')->where('dispatch_status', 'Pending'),
-    //             'processes.crsCuts',
-    //             'processes.ctlCuts',
-    //             'dispatches',
-    //         ])->findOrFail($id);
-
-    //         // Collect all cuts (CTL first, then CRS) into a single array
-    //         $cuts = [];
-    //         $totalProdWeight = 0;
-    //         $crsCutsToRemove = []; // Track CRS cuts to remove based on crs_bal_weight
-
-    //         // Step 1: Collect all CTL cuts
-    //         foreach ($plan->processes as $process) {
-    //             if ($process->process_type === 'ctl') {
-    //                 foreach ($process->ctlCuts as $cut) {
-    //                     $underProduction = $cut->underProductionCuts->first();
-    //                     if (!$underProduction) {
-    //                         continue; // Skip if no pending UnderProductionCut
-    //                     }
-
-    //                     // Store crs_id for later CRS cut filtering
-    //                     if (!is_null($cut->crs_id) && ($cut->crsCut && ($cut->crsCut->crs_bal_weight ?? 0) <= 0)) {
-    //                         $crsCutsToRemove[] = $cut->crs_id;
-    //                     }
-
-    //                     // Fetch packet data from ctl_packing_list
-    //                     $packingList = \App\Models\CtlPackingList::where('plan_id', $plan->id)
-    //                         ->where('cut_id', $cut->ctl_cut_id)
-    //                         ->first();
-
-    //                     if (!$packingList) {
-    //                         continue; // Skip if no packing list entry
-    //                     }
-
-    //                     // Packet data
-    //                     $completePerPacketQty = $packingList->per_packet_qty ?? 0;
-    //                     $partialPerPacketQty = $packingList->partial_packet_qty ?? 0;
-    //                     $completePacketCount = $packingList->complete_packet_count ?? 0;
-    //                     $partialPacketCount = $packingList->partial_packet_count ?? 0;
-    //                     $completePacketWt = $packingList->complete_packet_wt ?? 0;
-    //                     $partialPacketWt = $packingList->partial_packet_wt ?? 0;
-
-    //                     // Calculate dispatched packets (assumed logic; adjust based on your dispatch tracking)
-    //                     // For this example, assume dispatched packets are tracked in a separate logic or table
-    //                     // Here, we assume all packets are available unless dispatched (simplified)
-    //                     $remainingCompletePackets = $completePacketCount; // Adjust with actual dispatched count
-    //                     $remainingPartialPackets = $partialPacketCount;  // Adjust with actual dispatched count
-
-    //                     // Skip fully dispatched CTL cuts
-    //                     if ($remainingCompletePackets == 0 && $remainingPartialPackets == 0) {
-    //                         $underProduction->dispatch_status = 'dispatched';
-    //                         $underProduction->save();
-    //                         continue;
-    //                     }
-
-    //                     // Calculate weight per unit for gross weight calculation
-    //                     $weightPerUnit = ($underProduction->prod_qty > 0) ? ($underProduction->prod_weight / $underProduction->prod_qty) : 0.001;
-
-    //                     // Include CTL cut
-    //                     $cuts[] = [
-    //                         'process_id' => $process->process_id,
-    //                         'process_type' => $process->process_type,
-    //                         'cut_id' => $cut->ctl_cut_id,
-    //                         'cut_width' => $cut->cut_width,
-    //                         'cut_length' => $cut->cut_length,
-    //                         'quantity' => $underProduction->prod_qty ?? 0,
-    //                         'prod_weight' => $underProduction->prod_weight ?? 0,
-    //                         'complete_per_packet_qty' => $completePerPacketQty,
-    //                         'remaining_complete_packets' => $remainingCompletePackets,
-    //                         'partial_per_packet_qty' => $partialPerPacketQty,
-    //                         'remaining_partial_packets' => $remainingPartialPackets,
-    //                         'complete_packet_wt' => $completePacketWt,
-    //                         'partial_packet_wt' => $partialPacketWt,
-    //                         'weight_per_unit' => $weightPerUnit,
-    //                         'balance_weight' => $cut->ctl_bal_weight ?? 0,
-    //                         'scrap' => \App\Models\Scrap::where('process_id', $process->process_id)
-    //                             ->where('process_type', 'ctl')
-    //                             ->where('cut_id', $cut->ctl_cut_id)
-    //                             ->first(),
-    //                         'show_checkbox' => true,
-    //                         'new_plan_id' => null,
-    //                     ];
-    //                     $totalProdWeight += $underProduction->prod_weight ?? 0;
-    //                 }
-    //             }
-    //         }
-
-    //         // Step 2: Collect CRS cuts, excluding those marked for removal
-    //         foreach ($plan->processes as $process) {
-    //             if ($process->process_type === 'crs') {
-    //                 foreach ($process->crsCuts as $cut) {
-    //                     $underProduction = $cut->underProductionCuts->first();
-    //                     if (!$underProduction) {
-    //                         continue; // Skip if no pending UnderProductionCut
-    //                     }
-
-    //                     // Skip CRS cut if its crs_cut_id is in crsCutsToRemove
-    //                     if (in_array($cut->crs_cut_id, $crsCutsToRemove)) {
-    //                         $underProduction->dispatch_status = 'dispatched';
-    //                         $underProduction->save();
-    //                         continue;
-    //                     }
-
-    //                     // Check if CRS cut exists in plan_history
-    //                     $planHistory = \App\Models\PlanHistory::where('crs_cut_id', $cut->crs_cut_id)
-    //                         ->whereNull('deleted_at')
-    //                         ->first();
-
-    //                     // Determine if CRS cut has dependent CTL cuts
-    //                     $hasDependentCtl = \App\Models\PlanCtlCut::where('crs_id', $cut->crs_cut_id)
-    //                         ->exists();
-
-    //                     // Calculate balance weight for independent CRS cuts
-    //                     $balanceWeight = $cut->crs_bal_weight ?? 0;
-    //                     $prodWeight = $underProduction->prod_weight ?? 0;
-    //                     if (!$hasDependentCtl) {
-    //                         $prodQty = $underProduction->prod_qty ?? 0;
-    //                         $totalQty = $cut->quantity ?? 1; // Avoid division by zero
-    //                         $totalWeight = $cut->weight ?? 0;
-    //                         $isScrap = \App\Models\Scrap::where('process_id', $process->process_id)
-    //                             ->where('process_type', 'crs')
-    //                             ->where('cut_id', $cut->crs_cut_id)
-    //                             ->exists();
-
-    //                         if ($isScrap || $prodQty >= $totalQty) {
-    //                             if ($cut->crs_bal_weight == 0) {
-    //                                 $balanceWeight = 0;
-    //                             }
-    //                             // Set to 0 if scrap or fully produced
-    //                             $prodWeight = $underProduction->prod_weight ?? 0;
-    //                         } else {
-    //                             $balanceWeight = $totalQty > 0 ? ($totalWeight * (1 - $prodQty / $totalQty)) : $totalWeight;
-    //                             $prodWeight = $cut->crs_bal_weight ?? 0;
-    //                         }
-    //                     }
-
-    //                     // Include CRS cut
-    //                     $cuts[] = [
-    //                         'process_id' => $process->process_id,
-    //                         'process_type' => $process->process_type,
-    //                         'cut_id' => $cut->crs_cut_id,
-    //                         'cut_width' => $cut->cut_width,
-    //                         'quantity' => $underProduction->prod_qty ?? 0,
-    //                         'prod_weight' => $prodWeight,
-    //                         'gross_weight' => $underProduction->gross_weight ?? 0,
-    //                         'balance_weight' => $balanceWeight,
-    //                         'scrap' => \App\Models\Scrap::where('process_id', $process->process_id)
-    //                             ->where('process_type', 'crs')
-    //                             ->where('cut_id', $cut->crs_cut_id)
-    //                             ->first(),
-    //                         'show_checkbox' => true,
-    //                         'new_plan_id' => $planHistory ? $planHistory->new_plan_id : null,
-    //                     ];
-    //                     $totalProdWeight += $underProduction->prod_weight ?? 0;
-    //                 }
-    //             }
-    //         }
-
-    //         // Determine if the plan is fully dispatched
-    //         $isFullyDispatched = !\App\Models\UnderProductionCut::where('plan_id', $plan->id)
-    //             ->where('dispatch_status', 'Pending')
-    //             ->exists();
-
-    //         // Log cuts for debugging
-    //         \Log::info('Dispatch cuts loaded', [
-    //             'plan_id' => $id,
-    //             'cuts_count' => count($cuts),
-    //             'total_prod_weight' => $totalProdWeight,
-    //             'is_fully_dispatched' => $isFullyDispatched,
-    //         ]);
-
-    //         return view('admin.dispatch.dispatch', compact('plan', 'cuts', 'totalProdWeight', 'isFullyDispatched'));
-    //     } catch (\Exception $e) {
-    //         \Log::error('Failed to load dispatch page', [
-    //             'plan_id' => $id,
-    //             'error' => $e->getMessage(),
-    //             'trace' => $e->getTraceAsString(),
-    //         ]);
-    //         return redirect()->back()->with('error', 'Failed to load dispatch page: ' . $e->getMessage());
-    //     }
-    // }
 
 
     // MY CODE

@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 class PlanCrsCut extends Model
 {
     protected $primaryKey = 'crs_cut_id';
-    protected $table      = 'plan_crs_cuts';
-    protected $fillable   = [
+    protected $table = 'plan_crs_cuts';
+    protected $fillable = [
         'process_id',
         'cut_width',
         'quantity',
@@ -53,4 +53,15 @@ class PlanCrsCut extends Model
             ->where('type', 'crs')
             ->where('dispatch_option', 'dispatch');
     }
+
+    public function ctlCuts()
+    {
+        return $this->hasMany(PlanCtlCut::class, 'crs_id', 'crs_cut_id');
+    }
+
+    //     public function process()
+// {
+//     return $this->belongsTo(Process::class, 'process_id');
+// }
+
 }

@@ -103,11 +103,16 @@
 
         .dispatch-table th:nth-child(6),
         .dispatch-table td:nth-child(6) {
-            width: 25%;
+            width: 13%;
         }
 
         .dispatch-table th:nth-child(7),
         .dispatch-table td:nth-child(7) {
+            width: 25%;
+        }
+
+        .dispatch-table th:nth-child(8),
+        .dispatch-table td:nth-child(8) {
             width: 13%;
         }
 
@@ -170,7 +175,7 @@
                     <h5>Dispatch Details</h5>
                 </div>
                 <div class="table-container">
-<table class="table table-bordered table-hover dispatch-table" id="dispatchTable">
+                    <table class="table table-bordered table-hover dispatch-table" id="dispatchTable">
                         <thead class="table-light">
                             <tr>
                                 <th>Plan ID</th>
@@ -178,6 +183,7 @@
                                 <th>CRR No.</th>
                                 <th>Total Weight (TON)</th>
                                 <th>Coil Balance (TON)</th>
+                                <th>Total Packet Weight (TON)</th>
                                 <th>Status</th>
                                 <th>Action</th>
                             </tr>
@@ -187,7 +193,6 @@
                                 <tr data-plan-id="{{ $dispatch->plan_id }}">
                                     <td>{{ $loop->iteration }}</td>
                                     <td>{{ $dispatch->client_name }}</td>
-
                                     <td>{{ $dispatch->crr_no ?? 'N/A' }}</td>
                                     <td>{{ number_format($dispatch->total_weight, 3) }}</td>
                                     <td>
@@ -196,6 +201,7 @@
                                             <div class="coil-status">Dispatched</div>
                                         @endif
                                     </td>
+                                    <td>{{ number_format($dispatch->total_packet_weight, 3) }}</td>
                                     <td>
                                         @if ($dispatch->dispatch_status === 'Dispatched')
                                             <span class="badge bg-success">Dispatched</span>
@@ -220,16 +226,12 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7">No dispatch records found.</td>
+                                    <td colspan="8">No dispatch records found.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
-                <!-- Pagination Links -->
-                {{-- <div class="d-flex justify-content-center mt-4">
-                    {{ $dispatches->links() }}
-                </div> --}}
                 <div class="button-group">
                     <!--<a href="{{ url()->previous() }}" class="btn btn-secondary">Back</a>-->
                 </div>
@@ -248,6 +250,25 @@
                 }
             });
 
+            // Initialize DataTable
+            const table = $('#dispatchTable').DataTable({
+                responsive: true,
+                pageLength: 10,
+                ordering: true,
+                order: [
+                    [0, 'asc']
+                ],
+                language: {
+                    searchPlaceholder: "Search records...",
+                    search: "_INPUT_",
+                },
+                columnDefs: [{
+                        targets: [7],
+                        orderable: false
+                    } 
+                ]
+            });
+
             // Handle clickable status
             $('.clickable-status').on('click', function() {
                 try {
@@ -260,42 +281,5 @@
             });
         });
     </script>
-
-    <script>
-    $(document).ready(function() {
-        // CSRF setup
-        $.ajaxSetup({
-            headers: {
-                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-            }
-        });
-
-        // Initialize DataTable
-        const table = $('#dispatchTable').DataTable({
-            responsive: true,
-            pageLength: 10,
-            ordering: true,
-            order: [[0, 'asc']],
-            language: {
-                searchPlaceholder: "Search records...",
-                search: "_INPUT_",
-            },
-            columnDefs: [
-                { targets: [6], orderable: false } // Disable sorting for "Action" column
-            ]
-        });
-
-        // Handle clickable status
-        $('.clickable-status').on('click', function() {
-            try {
-                const planId = $(this).data('plan-id');
-                window.location.href = `{{ url('/plans') }}/${planId}/ready-to-dispatch`;
-            } catch (error) {
-                console.error('Error in clickable status handler:', error);
-                alert('Error redirecting to dispatch page');
-            }
-        });
-    });
-</script>
 
 @endsection

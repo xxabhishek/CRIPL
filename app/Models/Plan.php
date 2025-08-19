@@ -101,5 +101,10 @@ class Plan extends Model
         return $this->hasMany(Scrap::class, 'plan_id');
     }
 
-    
+    public function ctlCuts()
+    {
+        return $this->hasMany(PlanCtlCut::class, 'plan_id', 'id');
+    }
+
+
 }

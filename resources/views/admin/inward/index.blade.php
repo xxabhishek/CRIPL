@@ -101,12 +101,30 @@
                                         <td>{{ $inwards->firstItem() + $index }}</td>
                                         <td>{{ $inward->inward_code }}</td>
                                         <td>
-                                            @forelse($inward->coils as $coil)
-                                                <span class="">{{ $coil->crr_no }}</span>
-                                            @empty
+                                            @php
+                                                $chunks = $inward->coils->chunk(2);
+                                            @endphp
+
+                                            @if ($chunks->isEmpty())
                                                 <span class="text-muted">N/A</span>
-                                            @endforelse
+                                            @else
+                                                <table style="border-collapse: collapse; padding: 0; margin: 0;">
+                                                    @foreach ($chunks as $chunk)
+                                                        <tr>
+                                                            @foreach ($chunk as $coil)
+                                                                <td style="padding: 2px 8px; border: none;">
+                                                                    <li>{{ $coil->crr_no }}</li></td>
+                                                            @endforeach
+
+                                                            @if ($chunk->count() < 2)
+                                                                <td style="padding: 2px 8px; border: none;"></td>
+                                                            @endif
+                                                        </tr>
+                                                    @endforeach
+                                                </table>
+                                            @endif
                                         </td>
+
 
                                         <td>{{ $inward->plant->name ?? 'N/A' }}</td>
                                         <td>{{ $inward->client->client_name ?? 'N/A' }}</td>

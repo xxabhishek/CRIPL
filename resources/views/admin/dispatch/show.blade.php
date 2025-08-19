@@ -181,73 +181,7 @@
             </div>
         </div>
 
-        {{-- Process Details  --}}
-        {{-- <div class="card process-card">
-            <div class="card-header">
-                <h4>Process Details</h4>
-            </div>
-            <div class="card-body">
-                @if ($plan->processes->isNotEmpty())
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Process Type</th>
-                                    <th>Total Cuts</th>
-                                    <th>Total Weight (TON)</th>
-                                    <th>Cut Details</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($plan->processes as $process)
-                                    <tr>
-                                        <td>{{ strtoupper($process->process_type) }}</td>
-                                        <td>
-                                            {{ $process->process_type === 'crs' ? $process->crsCuts->count() : $process->ctlCuts->count() }}
-                                        </td>
-                                        <td>
-                                            {{ $process->process_type === 'crs' ? number_format($process->crsCuts->sum('current_weight'), 3) : number_format($process->ctlCuts->sum('current_weight'), 3) }}
-                                        </td>
-                                        <td>
-                                            @if ($process->process_type === 'crs')
-                                                @if ($process->crsCuts->isNotEmpty())
-                                                    <ul>
-                                                        @foreach ($process->crsCuts as $cut)
-                                                            <li>
-                                                                Width: {{ number_format($cut->cut_width, 2) }} mm,
-                                                                Weight: {{ number_format($cut->current_weight, 3) }} TON
-                                                            </li>
-                                                        @endforeach
-                                                    </ul>
-                                                @else
-                                                    No CRS cuts available.
-                                                @endif
-                                            @else
-                                                @if ($process->ctlCuts->isNotEmpty())
-                                                    <ul>
-                                                        @foreach ($process->ctlCuts as $cut)
-                                                            <li>
-                                                                Width: {{ number_format($cut->cut_width, 2) }} mm,
-                                                                Length: {{ number_format($cut->cut_length, 2) }} mm,
-                                                                Weight: {{ number_format($cut->current_weight, 3) }} TON
-                                                            </li>
-                                                        @endforeach
-                                                    </ul>
-                                                @else
-                                                    No CTL cuts available.
-                                                @endif
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @else
-                    <p>No process details available.</p>
-                @endif
-            </div>
-        </div> --}}
+
 
         <!-- Navigation Buttons -->
         <div class="mt-3">

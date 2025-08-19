@@ -1257,7 +1257,7 @@
                                 let errors = xhr.responseJSON.errors || {};
                                 for (let key in errors) {
                                     $(`#${key.replace('.', '_')}Error`).text(errors[key][0]).show();
-                                    $(`input[name="${key}"], textarea[name="${key}"]`).addClass(
+                                    $(`input[name="${akey}"], textarea[name="${key}"]`).addClass(
                                         'input-error-message');
                                 }
                                 if (xhr.responseJSON.message) {
